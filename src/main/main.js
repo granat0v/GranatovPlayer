@@ -1,14 +1,38 @@
 'use strict';
 // Точка входа GranatovPlayer: единое прозрачное окно-оверлей,
 // всегда поверх (включая полноэкранные игры), без лишних процессов.
-const { app, ipcMain } = require('electron');
+const { app, ipcMain, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { log, logError, file: LOG_FILE } = require('./log');
 const { Settings } = require('./settings');
 const { Passthrough } = require('./passthrough');
 const { Hotkeys } = require('./hotkeys');
 const { registerIpc } = require('./ipc');
 const { createWindowCtl } = require('./window');
+
+// ——— Диагностика: любое падение попадает в лог, а не в никуда. ———
+log('=== запуск, electron=' + process.versions.electron + ' node=' + process.versions.node + ' ===');
+
+let fatalShown = false;
+function fatal(where, err) {
+  logError(where, err);
+  if (fatalShown) return;
+  fatalShown = true;
+  const detail = err && err.stack ? err.stack : String(err);
+  app
+    .whenReady()
+    .then(() =>
+      dialog.showErrorBox(
+        'GranatovPlayer не смог запуститься',
+        detail + '\n\nПолный лог: ' + LOG_FILE
+      )
+    )
+    .catch(() => {});
+}
+
+process.on('uncaughtException', (err) => fatal('uncaughtException', err));
+process.on('unhandledRejection', (err) => fatal('unhandledRejection', err));
 
 // Аппаратное ускорение читаем до ready: переключатель требует перезапуска.
 function readHwAccelFlag() {
@@ -30,6 +54,7 @@ app.commandLine.appendSwitch('enable-transparent-visuals');
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
+  log('второй экземпляр — выход (первый уже запущен)');
   app.quit();
 } else {
   // Идентичность приложения в Windows: ярлыки, пиннинг на панели, медиа-кнопки.
@@ -42,8 +67,11 @@ if (!gotLock) {
   let passthrough = null;
   let hotkeys = null;
   let quitting = false;
+  let rendererReady = false;
+  let reloadTried = false;
 
   app.on('second-instance', () => {
+    log('второй запуск — показываем существующее окно');
     const win = windowCtl && windowCtl.win;
     if (win && !win.isDestroyed()) {
       if (!win.isVisible()) win.showInactive();
@@ -52,78 +80,124 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
-    settings = new Settings();
+    try {
+      log('whenReady');
+      settings = new Settings();
 
-    windowCtl = createWindowCtl(settings, {
-      isQuitting: () => quitting,
-      pausePassthrough: () => passthrough && passthrough.pause(),
-      resumePassthrough: () => passthrough && passthrough.resume(),
-      onReadyToShow: () => {
-        if (passthrough) passthrough._apply();
-      }
-    });
-    const win = windowCtl.win;
-
-    passthrough = new Passthrough(win, settings);
-
-    const send = (channel, payload) => {
-      if (!win.isDestroyed()) win.webContents.send(channel, payload);
-    };
-
-    // Глобальные действия → рендерер.
-    hotkeys = new Hotkeys(settings, (action) => {
-      if (action === 'toggle-visible') {
-        if (win.isVisible()) win.hide();
-        else {
-          win.showInactive();
-          passthrough._apply();
+      windowCtl = createWindowCtl(settings, {
+        isQuitting: () => quitting,
+        pausePassthrough: () => passthrough && passthrough.pause(),
+        resumePassthrough: () => passthrough && passthrough.resume(),
+        onReadyToShow: () => {
+          log('ready-to-show');
+          if (passthrough) passthrough._apply();
         }
-      } else if (action === 'toggle-passthrough') {
-        const override = passthrough.toggleOverride();
-        send('passthrough:state', {
-          interactive: override || passthrough._ignore === false,
-          override
-        });
-      } else {
-        send('hotkey', { action });
-      }
-    });
-    hotkeys.registerAll();
+      });
+      const win = windowCtl.win;
+      log('окно создано');
 
-    registerIpc({
-      settings,
-      win,
-      passthrough,
-      hotkeys,
-      windowCtl,
-      get quitting() {
-        return quitting;
-      },
-      set quitting(v) {
-        quitting = v;
-      }
-    });
+      win.webContents.on('render-process-gone', (_e, details) => {
+        log('render-process-gone: ' + JSON.stringify(details));
+        if (!reloadTried && details && details.reason !== 'clean-exit') {
+          reloadTried = true;
+          win.webContents.reload();
+        }
+      });
 
-    // Смена режима карточки (видео / музыка / пусто) из рендерера.
-    ipcMain.on('overlay:mode', (_e, mode) => windowCtl.setMode(mode));
-    ipcMain.on('overlay:save-mode-size', (_e, mode) => windowCtl.saveModeSize(mode));
-    ipcMain.on('overlay:show', () => {
-      if (!win.isVisible()) win.showInactive();
-      passthrough._apply();
-    });
+      passthrough = new Passthrough(win, settings);
 
-    win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+      const send = (channel, payload) => {
+        if (!win.isDestroyed()) win.webContents.send(channel, payload);
+      };
 
-    // Небольшая пауза: без неё на части систем прозрачное окно
-    // может появиться с белой подложкой.
-    const shown = setTimeout(() => {
-      if (!win.isVisible()) win.showInactive();
-    }, 300);
-    win.once('ready-to-show', () => clearTimeout(shown));
+      // Глобальные действия → рендерер.
+      hotkeys = new Hotkeys(settings, (action) => {
+        if (action === 'toggle-visible') {
+          if (win.isVisible()) win.hide();
+          else {
+            win.showInactive();
+            passthrough._apply();
+          }
+        } else if (action === 'toggle-passthrough') {
+          const override = passthrough.toggleOverride();
+          send('passthrough:state', {
+            interactive: override || passthrough._ignore === false,
+            override
+          });
+        } else {
+          send('hotkey', { action });
+        }
+      });
+      hotkeys.registerAll();
+      log('горячие клавиши зарегистрированы');
+
+      let readyTimer = null;
+      registerIpc({
+        settings,
+        win,
+        passthrough,
+        hotkeys,
+        windowCtl,
+        onRendererLog: (message) => log('рендерер: ' + message),
+        onRendererReady: () => {
+          if (rendererReady) return;
+          rendererReady = true;
+          clearTimeout(readyTimer);
+          log('рендерер готов');
+        },
+        get quitting() {
+          return quitting;
+        },
+        set quitting(v) {
+          quitting = v;
+        }
+      });
+
+      // Смена режима карточки (видео / музыка / пусто) из рендерера.
+      ipcMain.on('overlay:mode', (_e, mode) => windowCtl.setMode(mode));
+      ipcMain.on('overlay:save-mode-size', (_e, mode) => windowCtl.saveModeSize(mode));
+      ipcMain.on('overlay:show', () => {
+        if (!win.isVisible()) win.showInactive();
+        passthrough._apply();
+      });
+
+      const indexHtml = path.join(__dirname, '..', 'renderer', 'index.html');
+      log('загрузка ' + indexHtml);
+      win
+        .loadFile(indexHtml)
+        .then(() => log('loadFile завершён'))
+        .catch((err) => fatal('loadFile', err));
+
+      // Если интерфейс не поднялся за6 секунд — сообщаем об этом явно.
+      readyTimer = setTimeout(() => {
+        if (!rendererReady) {
+          log('рендерер не прислал ready');
+          dialog
+            .showErrorBox(
+              'GranatovPlayer: интерфейс не запустился',
+              'Окно есть, но скрипты не отработали.\nПолный лог: ' + LOG_FILE
+            )
+            .catch(() => {});
+        }
+      }, 6000);
+
+      // Небольшая пауза: без неё на части систем прозрачное окно
+      // может появиться с белой подложкой.
+      const shown = setTimeout(() => {
+        if (!win.isVisible()) {
+          win.showInactive();
+          log('окно показано (fallback300мс)');
+        }
+      }, 300);
+      win.once('ready-to-show', () => clearTimeout(shown));
+    } catch (err) {
+      fatal('whenReady', err);
+    }
   });
 
   app.on('before-quit', () => {
     quitting = true;
+    log('before-quit');
   });
 
   app.on('will-quit', () => {
@@ -132,9 +206,9 @@ if (!gotLock) {
     if (windowCtl) windowCtl.stopAll();
   });
 
-  // Закрытие всех окон не должно завершать приложение — оверлей живёт в трее-смысле,
+  // Закрытие всех окон не должно завершать приложение — оверлей остаётся,
   // восстановление — по горячей клавише или из контекстного меню.
   app.on('window-all-closed', () => {
-    /* намеренно пусто */
+    log('window-all-closed (окно скрыто, приложение живёт)');
   });
 }

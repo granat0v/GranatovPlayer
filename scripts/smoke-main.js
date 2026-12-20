@@ -15,9 +15,23 @@ let cursor = { x: 100, y: 100 };
 let loadedFile = null;
 
 class WebContentsMock {
+  constructor() {
+    this._handlers = {};
+  }
   send(channel, payload) {
     sent.push([channel, payload]);
   }
+  on(event, cb) {
+    (this._handlers[event] = this._handlers[event] || []).push(cb);
+  }
+  once(event, cb) {
+    const wrap = (...args) => {
+      this._handlers[event] = (this._handlers[event] || []).filter((f) => f !== wrap);
+      cb(...args);
+    };
+    (this._handlers[event] = this._handlers[event] || []).push(wrap);
+  }
+  reload() {}
 }
 
 class BrowserWindowMock {
@@ -82,6 +96,7 @@ class BrowserWindowMock {
   }
   loadFile(p) {
     loadedFile = p;
+    return Promise.resolve();
   }
 }
 

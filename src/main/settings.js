@@ -29,7 +29,8 @@ const DEFAULTS = {
   hotkeyPassthrough: 'CommandOrControl+Shift+C',
   bounds: null,              // {x,y,width,height} — границы окна (включая margin)
   sizeByMode: null,          // {video:{w,h}, music:{w,h}, empty:{w,h}} — размеры карточки
-  positions: {}              // позиции воспроизведения по файлам
+  positions: {},             // позиции воспроизведения по файлам
+  hintShown: false           // показана ли первоначальная подсказка
 };
 
 class Settings {

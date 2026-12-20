@@ -135,6 +135,14 @@ function registerIpc(ctx) {
     return result;
   });
 
+  // ——— диагностика из рендерера ———
+  ipcMain.on('renderer:log', (_e, message) => {
+    if (ctx.onRendererLog) ctx.onRendererLog(String(message).slice(0, 2000));
+  });
+  ipcMain.on('renderer:ready', () => {
+    if (ctx.onRendererReady) ctx.onRendererReady();
+  });
+
   // ——— прочее ———
   ipcMain.handle('hotkeys:test', (_e, accelerator) => hotkeys.test(accelerator));
 

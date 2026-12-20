@@ -9,6 +9,24 @@ import { initSettingsPanel, openSettings, isSettingsOpen, closeSettings } from '
 import { initPalette, closePalette, isPaletteOpen, openPalette } from './palette.js';
 import { initKeys } from './keys.js';
 import { initDnd } from './dnd.js';
+import { toast } from './toast.js';
+
+// Ошибки интерфейса — в лог основного процесса (не молча).
+window.addEventListener('error', (e) => {
+  try {
+    window.gp.log.write('error: ' + e.message + ' @ ' + (e.filename || '') + ':' + (e.lineno || ''));
+  } catch (_) {
+    /* нет моста — нечего писать */
+  }
+});
+window.addEventListener('unhandledrejection', (e) => {
+  try {
+    const reason = e.reason && e.reason.stack ? e.reason.stack : String(e.reason);
+    window.gp.log.write('unhandledrejection: ' + reason);
+  } catch (_) {
+    /* ignore */
+  }
+});
 
 function hotkeyLabel(accel) {
   return String(accel || '')
@@ -92,7 +110,9 @@ function wireHotkeys() {
 }
 
 async function boot() {
+  window.gp.log.write('boot: начало');
   await loadSettings();
+  window.gp.log.write('boot: настройки загружены');
 
   initRegions();
   initChrome();
@@ -128,6 +148,21 @@ async function boot() {
       else openSettings();
     }
   });
+
+  // Первоначальная подсказка: где меню и как вернуть окно.
+  if (!get('hintShown')) {
+    set('hintShown', true);
+    setTimeout(() => toast('ПКМ — меню · Ctrl+Shift+Space — показать или скрыть', 6000), 700);
+  }
+
+  window.gp.log.write('boot: интерфейс готов');
+  window.gp.log.ready();
 }
 
-boot();
+boot().catch((err) => {
+  try {
+    window.gp.log.write('boot упал: ' + (err && err.stack ? err.stack : err));
+  } catch (_) {
+    /* ignore */
+  }
+});

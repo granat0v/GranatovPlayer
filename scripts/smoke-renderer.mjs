@@ -121,6 +121,12 @@ const gp = {
   app: {
     info: async () => ({ versions: { electron: '45.0.0', chrome: '130' }, isPackaged: false, platform: 'win32' }),
     relaunch: async () => true
+  },
+  log: {
+    write: () => {},
+    ready: () => {
+      captured.rendererReady = true;
+    }
   }
 };
 
