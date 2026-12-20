@@ -1,0 +1,35 @@
+name: build-win
+
+on:
+  push:
+    branches: [arena/01481931-granatovplayer]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Установка зависимостей
+        run: npm ci
+
+      - name: Проверка синтаксиса
+        run: npm run check
+
+      - name: Сборка установщика Windows
+        run: npm run dist:win
+
+      - name: Загрузка артефакта
+        uses: actions/upload-artifact@v4
+        with:
+          name: granatovplayer-win
+          path: |
+            dist/*.exe
+            dist/win-unpacked/**
+          if-no-files-found: error

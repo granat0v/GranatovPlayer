@@ -11,6 +11,7 @@
     "postinstall": "node scripts/copy-fonts.mjs",
     "check": "node scripts/check.mjs",
     "smoke": "node scripts/smoke-main.js && node scripts/smoke-renderer.mjs",
+    "pack:win": "electron-builder --win dir",
     "dist:win": "electron-builder --win"
   },
   "dependencies": {

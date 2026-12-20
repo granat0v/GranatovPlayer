@@ -32,6 +32,11 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
+  // Идентичность приложения в Windows: ярлыки, пиннинг на панели, медиа-кнопки.
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('ru.granatov.player');
+  }
+
   let settings = null;
   let windowCtl = null;
   let passthrough = null;

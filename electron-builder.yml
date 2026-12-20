@@ -2,12 +2,26 @@ appId: ru.granatov.player
 productName: GranatovPlayer
 directories:
   output: dist
+  buildResources: assets
+compression: normal
+files:
+  - "!scripts{,/**/*}"
+  - "!dist{,/**/*}"
+  - "!*.md"
+  - "!electron-builder.yml"
+  - "!.github{,/**/*}"
 win:
   icon: assets/icon.png
+  executableName: GranatovPlayer
   target:
     - nsis
+  artifactName: GranatovPlayer-${version}-setup.${ext}
 nsis:
   oneClick: false
+  perMachine: false
   allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
   shortcutName: GranatovPlayer
   deleteAppDataOnUninstall: false
+  artifactName: GranatovPlayer-${version}-setup.${ext}
