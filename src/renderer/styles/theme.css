@@ -1,0 +1,115 @@
+/* Токены и темы GranatovPlayer.
+   Направление unslop: графитовая шкала нейтралей, один гранатовый акцент,
+   движение объясняет действия, ничего не пульсирует без причины. */
+
+:root {
+  --font: 'Golos Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --margin: 24px;
+  --radius: 16px;
+  --alpha: 0.94;
+  --blur: 24px;
+
+  --accent: #ce3e33;
+  --accent-strong: #b9352c;
+  --on-accent: #ffffff;
+
+  --t-fast: 120ms;
+  --t: 160ms;
+  --t-slow: 240ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --shadow-menu: 0 14px 36px rgba(0, 0, 0, 0.42);
+  --shadow-card: 0 18px 52px rgba(0, 0, 0, 0.45);
+}
+
+/* ——— Темы ——— */
+
+[data-theme='glass'] {
+  --bg: rgba(13, 15, 18, var(--alpha));
+  --surface: rgba(255, 255, 255, 0.055);
+  --surface-2: rgba(255, 255, 255, 0.1);
+  --elev: rgba(17, 19, 23, 0.82);
+  --text: #e9ecef;
+  --text-2: #9aa3ab;
+  --text-3: #6c757d;
+  --hairline: rgba(233, 236, 239, 0.08);
+  --hairline-strong: rgba(233, 236, 239, 0.16);
+  --rim: rgba(255, 255, 255, 0.12);
+  --rim-soft: rgba(255, 255, 255, 0.06);
+  --stage-bg: #000000;
+}
+
+[data-theme='graphite'] {
+  --bg: rgba(16, 19, 23, var(--alpha));
+  --surface: rgba(255, 255, 255, 0.05);
+  --surface-2: rgba(255, 255, 255, 0.09);
+  --elev: rgba(24, 27, 32, 0.96);
+  --text: #e9ecef;
+  --text-2: #9aa3ab;
+  --text-3: #6c757d;
+  --hairline: rgba(233, 236, 239, 0.08);
+  --hairline-strong: rgba(233, 236, 239, 0.15);
+  --rim: rgba(255, 255, 255, 0.05);
+  --rim-soft: rgba(255, 255, 255, 0.03);
+  --stage-bg: #000000;
+}
+
+[data-theme='midnight'] {
+  --bg: rgba(0, 0, 0, var(--alpha));
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-2: rgba(255, 255, 255, 0.11);
+  --elev: rgba(10, 10, 11, 0.96);
+  --text: #eceef0;
+  --text-2: #9ba1a8;
+  --text-3: #6b7178;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.17);
+  --rim: rgba(255, 255, 255, 0.1);
+  --rim-soft: rgba(255, 255, 255, 0.05);
+  --stage-bg: #000000;
+}
+
+[data-theme='paper'] {
+  --bg: rgba(248, 249, 250, var(--alpha));
+  --surface: rgba(20, 22, 26, 0.045);
+  --surface-2: rgba(20, 22, 26, 0.09);
+  --elev: rgba(252, 252, 253, 0.97);
+  --text: #14161a;
+  --text-2: #565e66;
+  --text-3: #7a828a;
+  --hairline: rgba(20, 22, 26, 0.1);
+  --hairline-strong: rgba(20, 22, 26, 0.2);
+  --rim: rgba(255, 255, 255, 0.8);
+  --rim-soft: rgba(255, 255, 255, 0.5);
+  --accent: #a9322a;
+  --accent-strong: #91281f;
+  --stage-bg: #d9dbde;
+  --shadow-menu: 0 14px 32px rgba(20, 22, 26, 0.16);
+  --shadow-card: 0 18px 48px rgba(20, 22, 26, 0.18);
+}
+
+/* ——— Движение: только то, что объясняет действие ——— */
+
+[data-motion='reduced'] {
+  --t-fast: 60ms;
+  --t: 80ms;
+  --t-slow: 120ms;
+}
+
+[data-motion='off'] *,
+[data-motion='off'] *::before,
+[data-motion='off'] *::after {
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 60ms;
+    --t: 80ms;
+    --t-slow: 120ms;
+  }
+}

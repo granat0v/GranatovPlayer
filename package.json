@@ -1,0 +1,26 @@
+{
+  "name": "granatovplayer",
+  "productName": "GranatovPlayer",
+  "version": "1.0.0",
+  "description": "Оверлей-плеер поверх игр: видео и музыка, Liquid Glass, полная настройка",
+  "main": "src/main/main.js",
+  "author": "Granatov",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "postinstall": "node scripts/copy-fonts.mjs",
+    "check": "node scripts/check.mjs",
+    "smoke": "node scripts/smoke-main.js && node scripts/smoke-renderer.mjs",
+    "dist:win": "electron-builder --win"
+  },
+  "dependencies": {
+    "@fontsource/golos-text": "^5.2.5",
+    "@fontsource/jetbrains-mono": "^5.2.5",
+    "music-metadata": "^13.6.2"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "jsdom": "^31.3.0"
+  }
+}

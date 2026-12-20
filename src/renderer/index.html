@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru" data-theme="glass" data-motion="full">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' file: http: https:; font-src 'self'; connect-src 'self'"
+    />
+    <title>GranatovPlayer</title>
+    <link rel="stylesheet" href="assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="styles/theme.css" />
+    <link rel="stylesheet" href="styles/app.css" />
+  </head>
+  <body>
+    <div id="card" class="card" data-mode="empty">
+      <header id="chrome" class="chrome" data-drag>
+        <div class="brand">
+          <span class="brand-dot ring" id="statusDot" aria-hidden="true"></span>
+          <span class="brand-name">Granatov</span>
+        </div>
+        <div class="file-title" id="fileTitle">Нет файла</div>
+        <div class="chrome-actions">
+          <button class="ibtn" id="btnPin" title="Всегда поверх" aria-pressed="true"></button>
+          <button class="ibtn" id="btnSettings" title="Настройки"></button>
+          <button class="ibtn" id="btnHide" title="Скрыть окно"></button>
+        </div>
+      </header>
+
+      <main class="stage" id="stage">
+        <video id="media" playsinline></video>
+
+        <div class="hud" id="hud" aria-hidden="true"></div>
+
+        <div class="empty" id="empty">
+          <p class="empty-title">Нет файла</p>
+          <div class="empty-actions">
+            <button class="btn" id="btnOpenVideo">Видео</button>
+            <button class="btn ghost" id="btnOpenAudio">Музыка</button>
+          </div>
+          <p class="empty-hint">или перетащите файл в окно</p>
+        </div>
+
+        <div class="np" id="np">
+          <img class="np-art" id="npArt" alt="" />
+          <div class="np-meta">
+            <div class="np-title-marquee" id="npTitleWrap">
+              <span id="npTitle">Ничего не играет</span>
+              <span aria-hidden="true"></span>
+            </div>
+            <div class="np-artist" id="npArtist"></div>
+          </div>
+          <div class="np-actions">
+            <button class="ibtn" id="btnPrev" title="Предыдущий"></button>
+            <button class="ibtn primary" id="btnPlayMusic" title="Воспроизвести"></button>
+            <button class="ibtn" id="btnNext" title="Следующий"></button>
+            <button class="ibtn" id="btnSearch" title="Поиск музыки"></button>
+            <button class="ibtn" id="btnOpenMusic" title="Открыть файл"></button>
+          </div>
+        </div>
+
+        <div class="controls" id="controls">
+          <div class="seek" id="seek">
+            <div class="seek-track">
+              <div class="seek-fill" id="seekFill"></div>
+              <div class="seek-thumb" id="seekThumb"></div>
+            </div>
+            <div class="seek-tip mono" id="seekTip" hidden></div>
+          </div>
+          <div class="ctl-row">
+            <button class="ibtn" id="btnPrevV" title="Предыдущий"></button>
+            <button class="ibtn primary" id="btnPlay" title="Воспроизвести"></button>
+            <button class="ibtn" id="btnNextV" title="Следующий"></button>
+            <span class="time mono" id="tCur">0:00</span>
+            <span class="time-sep">/</span>
+            <span class="time mono dim" id="tDur">0:00</span>
+            <span class="spacer"></span>
+            <div class="vol" id="vol">
+              <button class="ibtn" id="btnMute" title="Звук"></button>
+              <div class="vol-slider">
+                <div class="vol-track">
+                  <div class="vol-fill" id="volFill"></div>
+                </div>
+              </div>
+            </div>
+            <button class="ibtn" id="btnSubs" title="Субтитры"></button>
+            <button class="ibtn" id="btnSpeed" title="Скорость"><span class="speed-label mono" id="speedLabel">1×</span></button>
+            <button class="ibtn" id="btnPip" title="Картинка в картинке"></button>
+            <button class="ibtn" id="btnFull" title="Во весь экран"></button>
+            <button class="ibtn" id="btnMore" title="Ещё"></button>
+          </div>
+        </div>
+      </main>
+
+      <div class="edge" id="edge"><div class="edge-fill" id="edgeFill"></div></div>
+
+      <div class="hnd hnd-n" data-handle="n"></div>
+      <div class="hnd hnd-s" data-handle="s"></div>
+      <div class="hnd hnd-e" data-handle="e"></div>
+      <div class="hnd hnd-w" data-handle="w"></div>
+      <div class="hnd hnd-ne" data-handle="ne"></div>
+      <div class="hnd hnd-nw" data-handle="nw"></div>
+      <div class="hnd hnd-se" data-handle="se"></div>
+      <div class="hnd hnd-sw" data-handle="sw"></div>
+
+      <div class="menu" id="ctx" hidden></div>
+      <aside class="sheet" id="sheet" hidden></aside>
+
+      <div class="palette-mask" id="paletteMask" hidden>
+        <div class="palette" id="palette">
+          <div class="palette-input-row">
+            <span id="paletteIcon"></span>
+            <input id="paletteInput" type="text" placeholder="Поиск трека" autocomplete="off" spellcheck="false" />
+            <kbd class="keycap">Esc</kbd>
+          </div>
+          <div class="palette-list" id="paletteList"></div>
+          <div class="palette-foot"><span id="paletteStatus"></span><span>Enter — воспроизвести</span></div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast" hidden></div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
