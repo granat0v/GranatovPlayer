@@ -54,3 +54,16 @@ jobs:
             dist/*.exe
             dist/win-unpacked/**
           if-no-files-found: error
+
+      - name: Установщик в релиз
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          EXE=$(ls dist/*.exe | head -1)
+          echo "Артефакт: $EXE"
+          gh release create v1.0.0 "$EXE" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "GranatovPlayer 1.0.0" \
+            --notes "Установщик Windows. Плеер поверх игр: видео, музыка, Liquid Glass." \
+          || gh release upload v1.0.0 "$EXE" --clobber --repo "$GITHUB_REPOSITORY"
