@@ -12,7 +12,7 @@
     "check": "node scripts/check.mjs",
     "smoke": "node scripts/smoke-main.js && node scripts/smoke-renderer.mjs",
     "pack:win": "electron-builder --win dir",
-    "dist:win": "electron-builder --win"
+    "dist:win": "electron-builder --win --publish never"
   },
   "dependencies": {
     "@fontsource/golos-text": "^5.2.5",
