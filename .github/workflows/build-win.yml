@@ -5,6 +5,7 @@ on:
     branches: [arena/01481931-granatovplayer]
     paths-ignore:
       - build-error.log
+      - build-smoke.txt
       - "screenshots/**"
   workflow_dispatch:
 
@@ -55,6 +56,48 @@ jobs:
             dist/*.exe
             dist/win-unpacked/**
           if-no-files-found: error
+
+      # Самотест: запускаем собранный exe на чистой Windows раннера.
+      # Если приложение умирает до старта — сюда попадёт код выхода и stderr,
+      # а релиз НЕ обновится (шаг падает до шага публикации).
+      - name: Самотест приложения
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "dist\win-unpacked\GranatovPlayer.exe"
+          $ud = Join-Path $env:APPDATA "GranatovPlayer"
+          $lines = @("=== smoke-win $(Get-Date -Format o) ===", "exe: $exe")
+          $p = $null
+          try {
+            $p = Start-Process -FilePath $exe -ArgumentList '--enable-logging' `
+              -RedirectStandardOutput smoke-stdout.txt -RedirectStandardError smoke-stderr.txt -PassThru
+            Start-Sleep -Seconds 12
+            $alive = -not $p.HasExited
+            $code = if ($alive) { "running" } else { "$($p.ExitCode)" }
+          } catch {
+            $alive = $false
+            $code = "start-failed: $($_.Exception.Message)"
+          }
+          $udCreated = Test-Path $ud
+          $lines += "alive=$alive exit=$code userData=$udCreated"
+          if (Test-Path $ud) { $lines += "--- userData ---"; $lines += (Get-ChildItem -Recurse -Force $ud | ForEach-Object { $_.FullName + "  " + $_.Length }) }
+          foreach ($f in @("smoke-stdout.txt", "smoke-stderr.txt")) {
+            if ((Test-Path $f) -and ((Get-Item $f).Length -gt 0)) {
+              $lines += "--- $f ---"; $lines += (Get-Content $f -Raw)
+            }
+          }
+          $elog = Join-Path $ud "logs\electron.log"
+          if (Test-Path $elog) { $lines += "--- electron.log ---"; $lines += (Get-Content $elog -Raw) }
+          Set-Content -Path build-smoke.txt -Value $lines -Encoding UTF8
+          Get-Process GranatovPlayer -ErrorAction SilentlyContinue | Stop-Process -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f build-smoke.txt
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "ci: результат самотеста приложения"
+            git push
+          }
+          if (-not ($alive -and $udCreated)) { exit 1 }
 
       - name: Установщик в релиз
         shell: bash
