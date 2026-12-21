@@ -5,6 +5,7 @@ on:
     branches: [arena/01481931-granatovplayer]
     paths-ignore:
       - build-error.log
+      - "screenshots/**"
   workflow_dispatch:
 
 permissions:

@@ -311,7 +311,7 @@ function seekRatio(ratio) {
 function updateProgress() {
   const dur = media.duration || 0;
   const cur = media.currentTime || 0;
-  const pct = dur ? (cur / dur) * 100 : 0;
+  const pct = dur ? Math.min(100, (cur / dur) * 100) : 0;
   seekFill.style.width = pct + '%';
   seekThumb.style.left = pct + '%';
   edgeFill.style.width = pct + '%';

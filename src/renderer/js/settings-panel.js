@@ -32,8 +32,11 @@ const API_OPTIONS = [
 ];
 
 function row(label, controlHtml, hint) {
+  // Строка с подсказкой — вертикальная (label+hint сверху, контрол снизу):
+  // в горизонтальной строке hint сжимается в узкую колонку.
+  const cls = hint ? 'row stack' : 'row';
   return (
-    '<div class="row"><span class="row-label">' +
+    '<div class="' + cls + '"><span class="row-label">' +
     label +
     (hint ? '<span class="row-hint">' + hint + '</span>' : '') +
     '</span>' +

@@ -11,6 +11,7 @@
     "postinstall": "node scripts/copy-fonts.mjs",
     "check": "node scripts/check.mjs",
     "smoke": "node scripts/smoke-main.js && node scripts/smoke-renderer.mjs",
+    "shots": "node scripts/screenshots.mjs",
     "pack:win": "electron-builder --win dir",
     "dist:win": "electron-builder --win --publish never"
   },
@@ -20,8 +21,11 @@
     "music-metadata": "^13.6.2"
   },
   "devDependencies": {
+    "@sparticuz/chromium": "^158.0.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
-    "jsdom": "^31.3.0"
+    "h264-mp4-encoder": "^1.0.12",
+    "jsdom": "^31.3.0",
+    "puppeteer-core": "^26.3.0"
   }
 }
