@@ -76,6 +76,7 @@ if (!gotLock) {
     if (win && !win.isDestroyed()) {
       if (!win.isVisible()) win.showInactive();
       win.setAlwaysOnTop(true, 'screen-saver');
+      win.moveTop();
     }
   });
 
@@ -95,6 +96,22 @@ if (!gotLock) {
       });
       const win = windowCtl.win;
       log('окно создано');
+
+      // PiP: пока идёт воспроизведение, окно должно оставаться поверх всего
+      // (безрамочные F11-игры и другие topmost-окна периодически перехватывают
+      // z-order) — раз в2 секунды возвращаем окно на верхний уровень.
+      // moveTop не перетаскивает фокус, поэтому игра не выдергивается.
+      const keepTopmost = () => {
+        try {
+          if (settings.get('alwaysOnTop')) {
+            win.setAlwaysOnTop(true, 'screen-saver');
+            win.moveTop();
+          }
+        } catch (_) {
+          /* ignore */
+        }
+      };
+      setInterval(keepTopmost, 2000);
 
       win.webContents.on('render-process-gone', (_e, details) => {
         log('render-process-gone: ' + JSON.stringify(details));
@@ -116,6 +133,7 @@ if (!gotLock) {
           if (win.isVisible()) win.hide();
           else {
             win.showInactive();
+            keepTopmost();
             passthrough._apply();
           }
         } else if (action === 'toggle-passthrough') {
@@ -158,6 +176,7 @@ if (!gotLock) {
       ipcMain.on('overlay:save-mode-size', (_e, mode) => windowCtl.saveModeSize(mode));
       ipcMain.on('overlay:show', () => {
         if (!win.isVisible()) win.showInactive();
+        keepTopmost();
         passthrough._apply();
       });
 

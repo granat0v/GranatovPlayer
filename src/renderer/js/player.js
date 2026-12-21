@@ -129,8 +129,21 @@ function loadIndex(i, autoplay) {
   }
 }
 
+// Показать оверлей, если он скрыт: воспроизведение должно быть видно
+// (поведение «картинка в картинке» — видео/музыка всплывают при старте).
+function revealOverlay() {
+  try {
+    if (window.gp && window.gp.window && typeof window.gp.window.show === 'function') {
+      window.gp.window.show();
+    }
+  } catch (_) {
+    /* ignore */
+  }
+}
+
 export function addAndPlay(items) {
   if (!items || !items.length) return;
+  revealOverlay();
   if (state.qIndex >= 0 && state.queue.length) {
     const at = state.qIndex + 1;
     state.queue.splice(at, 0, ...items);
@@ -167,8 +180,10 @@ export function stop() {
 
 export function togglePlay() {
   if (state.qIndex < 0) return;
-  if (media.paused) media.play().catch(() => {});
-  else media.pause();
+  if (media.paused) {
+    revealOverlay();
+    media.play().catch(() => {});
+  } else media.pause();
 }
 
 export function seekBy(delta) {
