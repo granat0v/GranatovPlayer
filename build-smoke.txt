@@ -1,0 +1,6 @@
+=== smoke-win 2026-12-21T18:48:49.5353543+00:00 ===
+exe: D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\GranatovPlayer.exe
+alive=False exit=1 userData=False
+--- smoke-stdout.txt ---
+
+
