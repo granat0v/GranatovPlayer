@@ -1,4 +1,4 @@
-=== smoke-win 2026-12-21T20:00:03.5996465+00:00 ===
+=== smoke-win 2026-12-21T20:52:01.3149020+00:00 ===
 exe: D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\GranatovPlayer.exe
 alive=True exit=running userData=True
 --- userData ---
@@ -24,14 +24,14 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DIPS-wal  32
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local State  490
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\lockfile  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Preferences  57
-C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\settings.json  579
-C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\blob_storage\f02d6842-3f68-4a7c-b130-00e1c5d5ec9e  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\settings.json  603
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\blob_storage\01c67fd8-012c-4c17-aad3-0b43e363b370  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache\Cache_Data  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache\No_Vary_Search  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\electron-preload  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\js  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\wasm  1
-C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\electron-preload\D56054C1AAAC5A6DAFE0C3FFC1A39BB96A585E3033F79F1C0B0210902400674C-046EE14B76106E2E39DCF4D74A8AEE393DEDA01000D21673491EB8D652BB29D2.cache  7148
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\electron-preload\D56054C1AAAC5A6DAFE0C3FFC1A39BB96A585E3033F79F1C0B0210902400674C-046EE14B76106E2E39DCF4D74A8AEE393DEDA01000D21673491EB8D652BB29D2.cache  7716
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\js\index-dir  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\js\index  24
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\js\index-dir\the-real-index  48
@@ -74,7 +74,7 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\CURREN
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\LOCK  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\LOG  183
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\MANIFEST-000002  50
-C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\logs\main.log  6450
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\logs\main.log  6669
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Network Persistent State  59
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\NetworkDataMigrated  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Trust Tokens  36864
@@ -93,29 +93,29 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary\cache\inde
 --- smoke-stdout.txt ---
 
 Checking for update
-Generated new staging user ID: 9f12d014-f520-5730-9059-2ad618f7862f
+Generated new staging user ID: 9b8e8e5b-e59f-5217-be3a-746b46f02bb2
 
 --- smoke-stderr.txt ---
-[1524:1221/200004.066:WARNING:electron\shell\common\keyboard_util.cc:280] Invalid accelerator token: MediaPrevTrack
-[1524:1221/200004.068:WARNING:electron\shell\browser\ui\accelerator_util.cc:62] MediaPrevTrack doesn't contain a valid key
+[7176:1221/205201.751:WARNING:electron\shell\common\keyboard_util.cc:280] Invalid accelerator token: MediaPrevTrack
+[7176:1221/205201.751:WARNING:electron\shell\browser\ui\accelerator_util.cc:62] MediaPrevTrack doesn't contain a valid key
 [hotkeys] MediaPrevTrack Error processing argument at index 0, conversion failure from MediaPrevTrack
-Error: Error: Cannot find latest.yml in the latest release artifacts (https://github.com/granat0v/GranatovPlayer/releases/download/v1.0.0/latest.yml): HttpError: 404 
-"method: GET url: https://github.com/granat0v/GranatovPlayer/releases/download/v1.0.0/latest.yml\n\nPlease double check that your authentication token is correct. Due to security reasons, actual status maybe not reported, but 404.\n"
+Error: Error: Cannot find latest.yml in the latest release artifacts (https://github.com/granat0v/GranatovPlayer/releases/download/v1.0.1/latest.yml): HttpError: 404 
+"method: GET url: https://github.com/granat0v/GranatovPlayer/releases/download/v1.0.1/latest.yml\n\nPlease double check that your authentication token is correct. Due to security reasons, actual status maybe not reported, but 404.\n"
 Headers: {
   "cache-control": "no-cache",
   "content-encoding": "gzip",
   "content-length": "29",
   "content-security-policy": "default-src 'none'; base-uri 'self'; connect-src 'self'; form-action 'self'; img-src 'self' data:; script-src 'self'; style-src 'unsafe-inline'",
   "content-type": "text/plain; charset=utf-8",
-  "date": "Mon, 21 Dec 2026 20:00:04 GMT",
+  "date": "Mon, 21 Dec 2026 20:52:02 GMT",
   "referrer-policy": "no-referrer-when-downgrade",
   "server": "github.com",
   "strict-transport-security": "max-age=31536000; includeSubdomains; preload",
   "vary": "X-PJAX, X-PJAX-Container, Turbo-Visit, Turbo-Frame, X-Requested-With, X-GitHub-Client-Version, Accept, Sec-Fetch-Site,Accept-Encoding, Accept, X-Requested-With",
   "x-content-type-options": "nosniff",
   "x-frame-options": "deny",
-  "x-github-edge-region": "centralus",
-  "x-github-request-id": "0400:392195:40103A:6C0F88:6B298544",
+  "x-github-edge-region": "iad",
+  "x-github-request-id": "3400:1BC01:251041D:2BADB9B:6B299172",
   "x-xss-protection": "0"
 }
     at createHttpError (D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\resources\app\node_modules\builder-util-runtime\out\httpExecutor.js:53:12)
