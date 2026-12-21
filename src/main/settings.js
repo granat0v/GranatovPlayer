@@ -22,6 +22,7 @@ const DEFAULTS = {
   volume: 0.8,
   apiEnabled: true,
   apiSource: 'both',         // both | itunes | deezer
+  browserMedia: true,        // контроллер фонового воспроизведения браузера (SMTC)
   enrichLocal: true,
   hwAccel: true,
   mediaHotkeys: true,

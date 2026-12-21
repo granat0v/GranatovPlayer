@@ -11,6 +11,78 @@ const { Hotkeys } = require('./hotkeys');
 const { registerIpc } = require('./ipc');
 const { createWindowCtl } = require('./window');
 
+// ——— Мост SMTC: фоновое воспроизведение браузера (YouTube, RuTube…) ———
+let mediaBridge = null;
+let lastThumbKey = null;
+let lastBridgeError = null;
+
+function startMediaBridge(send) {
+  if (process.platform !== 'win32') return; // SMTC существует только в Windows
+  try {
+    const { spawn } = require('child_process');
+    const ps1 = path.join(__dirname, 'media-bridge.ps1');
+    if (!fs.existsSync(ps1)) return;
+    mediaBridge = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1],
+      { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true }
+    );
+    mediaBridge.stdout.setEncoding('utf8');
+    let buffer = '';
+    mediaBridge.stdout.on('data', (chunk) => {
+      buffer += chunk;
+      let idx;
+      while ((idx = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, idx).trim();
+        buffer = buffer.slice(idx + 1);
+        if (line) onBridgeLine(line, send);
+      }
+    });
+    mediaBridge.on('error', (err) => logError('media-bridge', err));
+    mediaBridge.on('exit', (code) => log('media-bridge завершён, code=' + code));
+    log('мост SMTC запущен');
+  } catch (err) {
+    logError('media-bridge', err);
+  }
+}
+
+function onBridgeLine(line, send) {
+  let data;
+  try {
+    data = JSON.parse(line);
+  } catch (_) {
+    return;
+  }
+  if (data.error) {
+    // Ошибки моста логируем один раз на тип, а не каждые 700 мс.
+    if (data.error !== lastBridgeError) {
+      lastBridgeError = data.error;
+      log('media-bridge: ' + data.error);
+    }
+    return;
+  }
+  if (data.thumbKey !== undefined) {
+    if (data.thumbKey !== lastThumbKey) {
+      lastThumbKey = data.thumbKey;
+      data.thumbUrl = data.thumb ? thumbToDataUrl(data.thumb) : null;
+    }
+    delete data.thumb;
+    delete data.thumbKey;
+  }
+  send('media:smtc', data);
+}
+
+function thumbToDataUrl(file) {
+  try {
+    const buf = fs.readFileSync(file);
+    if (!buf.length) return null;
+    const mime = buf[0] === 0x89 ? 'image/png' : 'image/jpeg';
+    return 'data:' + mime + ';base64,' + buf.toString('base64');
+  } catch (_) {
+    return null;
+  }
+}
+
 // ——— Диагностика: любое падение попадает в лог, а не в никуда. ———
 log('=== запуск, electron=' + process.versions.electron + ' node=' + process.versions.node + ' ===');
 
@@ -51,6 +123,8 @@ if (!readHwAccelFlag()) {
 }
 // Прозрачное окно на некоторых системах требует этого флага до ready.
 app.commandLine.appendSwitch('enable-transparent-visuals');
+// Воспроизведение из оверлея (и зеркало браузера) без лишних жестов.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -127,6 +201,9 @@ if (!gotLock) {
         if (!win.isDestroyed()) win.webContents.send(channel, payload);
       };
 
+      // Фоновое воспроизведение браузера: мост к системным SMTC-сессиям.
+      startMediaBridge(send);
+
       // Автообновление: при запуске проверяем релиз на GitHub, качаем молча
       // и устанавливаем при выходе (autoInstallOnAppQuit). В разработке — off.
       if (app.isPackaged) {
@@ -199,6 +276,14 @@ if (!gotLock) {
         passthrough._apply();
       });
 
+      // Управление фоновым воспроизведением (кнопки карточки) → медиа-клавиши.
+      ipcMain.on('media:cmd', (_e, command) => {
+        if (!mediaBridge || !mediaBridge.stdin || mediaBridge.stdin.destroyed) return;
+        if (['playpause', 'next', 'prev', 'stop'].includes(command)) {
+          mediaBridge.stdin.write(command + '\n');
+        }
+      });
+
       const indexHtml = path.join(__dirname, '..', 'renderer', 'index.html');
       log('загрузка ' + indexHtml);
       win
@@ -242,6 +327,14 @@ if (!gotLock) {
     if (hotkeys) hotkeys.unregisterAll();
     if (passthrough) passthrough.destroy();
     if (windowCtl) windowCtl.stopAll();
+    if (mediaBridge) {
+      try {
+        mediaBridge.kill();
+      } catch (_) {
+        /* ignore */
+      }
+      mediaBridge = null;
+    }
   });
 
   // Закрытие всех окон не должно завершать приложение — оверлей остаётся,

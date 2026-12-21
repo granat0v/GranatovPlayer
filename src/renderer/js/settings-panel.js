@@ -107,6 +107,11 @@ function buildSheet() {
     '<h3>Музыка</h3>' +
     row('Поиск в сети', switchHtml('apiEnabled')) +
     row('Источники', segHtml('apiSource', API_OPTIONS)) +
+    row(
+      'Управление браузером',
+      switchHtml('browserMedia'),
+      'Название, обложка и кнопки, когда играет YouTube, RuTube и т.п.'
+    ) +
     row('Обложки для локальных файлов', switchHtml('enrichLocal')) +
     row('Кэш поиска', '<button type="button" class="btn ghost" id="clearCache" style="height:28px;padding:0 12px">Очистить</button>') +
     '<h3>Производительность</h3>' +

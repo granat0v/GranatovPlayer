@@ -4,6 +4,7 @@ import { initRegions, schedule } from './regions.js';
 import { initChrome } from './chrome.js';
 import * as player from './player.js';
 import * as music from './music.js';
+import * as browser from './browser-media.js';
 import { showMenu, hideMenu, isMenuOpen } from './menu.js';
 import { initSettingsPanel, openSettings, isSettingsOpen, closeSettings } from './settings-panel.js';
 import { initPalette, closePalette, isPaletteOpen, openPalette } from './palette.js';
@@ -57,6 +58,11 @@ function wireContextMenu() {
         { label: 'Открыть видео…', kbd: 'O', onClick: () => player.openVideoFiles() },
         { label: 'Открыть музыку…', onClick: () => music.openAudioFiles() },
         { label: 'Субтитры…', onClick: () => player.openSubtitlesDialog() },
+        {
+          label: 'Зеркало браузера',
+          checked: browser.isMirrorActive(),
+          onClick: () => browser.toggleMirror()
+        },
         { sep: true },
         {
           label: 'Закруглённые углы',
@@ -118,6 +124,7 @@ async function boot() {
   initChrome();
   player.init();
   music.init();
+  browser.init();
   initSettingsPanel();
   initPalette();
   initKeys();

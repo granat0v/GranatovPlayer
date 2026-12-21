@@ -255,6 +255,38 @@ button {
   font-family: var(--font);
 }
 
+/* ——— Зеркало браузера: живая картинка окна браузера поверх игр ——— */
+
+#mirror {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000000;
+}
+
+.card[data-mode='music'] #mirror,
+.card[data-mode='empty'] #mirror {
+  visibility: hidden;
+}
+
+/* В зеркале остаются только кнопки, управляющие браузером (SMTC) */
+.card[data-mirror] #media {
+  display: none;
+}
+
+.card[data-mirror] .seek,
+.card[data-mirror] .time,
+.card[data-mirror] .time-sep,
+.card[data-mirror] .vol,
+.card[data-mirror] #btnSubs,
+.card[data-mirror] #btnSpeed,
+.card[data-mirror] #btnPip,
+.card[data-mirror] .edge {
+  display: none;
+}
+
 /* ——— Пустое состояние ——— */
 
 .empty {

@@ -33,7 +33,8 @@ const btnFull = document.getElementById('btnFull');
 const btnMore = document.getElementById('btnMore');
 
 export const hooks = {
-  onNowPlaying: null // (item) => void — заполняет карточку «сейчас играет»
+  onNowPlaying: null, // (item) => void — заполняет карточку «сейчас играет»
+  browserControl: null // (cmd) => void — браузерное воспроизведение: playpause|next|prev|stop
 };
 
 let subTrack = null;
@@ -88,7 +89,7 @@ function showHud(content, asText) {
 
 // ——— режимы ———
 
-function setMode(mode) {
+export function setMode(mode) {
   if (state.mode === mode) return;
   state.mode = mode;
   card.dataset.mode = mode;
@@ -131,7 +132,7 @@ function loadIndex(i, autoplay) {
 
 // Показать оверлей, если он скрыт: воспроизведение должно быть видно
 // (поведение «картинка в картинке» — видео/музыка всплывают при старте).
-function revealOverlay() {
+export function revealOverlay() {
   try {
     if (window.gp && window.gp.window && typeof window.gp.window.show === 'function') {
       window.gp.window.show();
@@ -160,10 +161,18 @@ export function getCurrentItem() {
 }
 
 export function next() {
+  if (hooks.browserControl) {
+    hooks.browserControl('next');
+    return;
+  }
   if (state.qIndex < state.queue.length - 1) loadIndex(state.qIndex + 1, true);
 }
 
 export function prev() {
+  if (hooks.browserControl) {
+    hooks.browserControl('prev');
+    return;
+  }
   if (media.currentTime > 3) {
     media.currentTime = 0;
     return;
@@ -179,6 +188,10 @@ export function stop() {
 // ——— воспроизведение ———
 
 export function togglePlay() {
+  if (hooks.browserControl) {
+    hooks.browserControl('playpause');
+    return;
+  }
   if (state.qIndex < 0) return;
   if (media.paused) {
     revealOverlay();

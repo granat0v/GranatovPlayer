@@ -63,6 +63,13 @@ contextBridge.exposeInMainWorld('gp', {
   update: {
     onEvent: (cb) => on('update:event', cb)
   },
+  smtc: {
+    on: (cb) => on('media:smtc', cb),
+    cmd: (command) => ipcRenderer.send('media:cmd', command)
+  },
+  desktop: {
+    windows: () => ipcRenderer.invoke('desktop:windows')
+  },
   log: {
     write: (message) => ipcRenderer.send('renderer:log', message),
     ready: () => ipcRenderer.send('renderer:ready')

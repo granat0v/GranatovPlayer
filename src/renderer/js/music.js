@@ -34,6 +34,14 @@ function updateNowPlaying(item) {
   requestAnimationFrame(() => updateMarquee(npTitleWrap));
 }
 
+// Карточка из браузерного воспроизведения (SMTC): тот же DOM, что и у локальной музыки.
+export function showExternalNowPlaying(title, artist, art) {
+  npTitle.textContent = title || 'Сейчас играет';
+  npArtist.textContent = artist || '';
+  npArt.src = art || PLACEHOLDER_ART;
+  requestAnimationFrame(() => updateMarquee(npTitleWrap));
+}
+
 export async function openAudioFiles() {
   const paths = await window.gp.dialog.open('audio');
   if (paths.length) await addAudioPaths(paths);

@@ -1,7 +1,7 @@
 'use strict';
 // Все обработчики IPC между рендерером и основным процессом.
 const fs = require('fs');
-const { ipcMain, dialog, app, BrowserWindow } = require('electron');
+const { ipcMain, dialog, app, BrowserWindow, desktopCapturer } = require('electron');
 const musicApi = require('./music-api');
 const tags = require('./tags');
 const { DEFAULTS } = require('./settings');
@@ -15,6 +15,16 @@ function registerIpc(ctx) {
 
   // ——— настройки ———
   ipcMain.handle('settings:get', () => settings.getAll());
+
+  // Список окон для зеркала браузера (захват окна в рендере).
+  ipcMain.handle('desktop:windows', async () => {
+    try {
+      const sources = await desktopCapturer.getSources({ types: ['window'] });
+      return sources.map((s) => ({ id: s.id, name: s.name }));
+    } catch (_) {
+      return [];
+    }
+  });
 
   ipcMain.handle('settings:set', (_e, key, value) => {
     if (!(key in DEFAULTS)) return { ok: false, error: 'unknown key' };
