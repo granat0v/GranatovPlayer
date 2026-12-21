@@ -1,6 +1,99 @@
-=== smoke-win 2026-12-21T18:48:49.5353543+00:00 ===
+=== smoke-win 2026-12-21T18:55:50.6271572+00:00 ===
 exe: D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\GranatovPlayer.exe
-alive=False exit=1 userData=False
+alive=True exit=running userData=True
+--- userData ---
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\blob_storage  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnGraphiteCache  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnWebGPUCache  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Extension State  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUCache  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUPersistentCache  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GrShaderCache  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\logs  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\ShaderCache  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\declarative_performance_observer.db  32768
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\declarative_performance_observer.db-journal  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DIPS  4096
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DIPS-wal  32
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local State  490
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\lockfile  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Preferences  57
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\settings.json  579
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\blob_storage\54b0b9a3-66ad-4e6b-9df2-24252e117125  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache\Cache_Data  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache\No_Vary_Search  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\electron-preload  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\js  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\wasm  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\electron-preload\D56054C1AAAC5A6DAFE0C3FFC1A39BB96A585E3033F79F1C0B0210902400674C-046EE14B76106E2E39DCF4D74A8AEE393DEDA01000D21673491EB8D652BB29D2.cache  6916
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\js\index-dir  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\js\index  24
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\js\index-dir\the-real-index  48
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\wasm\index-dir  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\wasm\index  24
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\wasm\index-dir\the-real-index  48
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnGraphiteCache\data_0  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnGraphiteCache\data_1  270336
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnGraphiteCache\data_2  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnGraphiteCache\data_3  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnGraphiteCache\index  262512
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnWebGPUCache\data_0  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnWebGPUCache\data_1  270336
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnWebGPUCache\data_2  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnWebGPUCache\data_3  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\DawnWebGPUCache\index  262512
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Extension State\000003.log  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Extension State\CURRENT  16
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Extension State\LOCK  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Extension State\LOG  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Extension State\MANIFEST-000002  50
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUCache\data_0  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUCache\data_1  270336
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUCache\data_2  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUCache\data_3  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUCache\index  262512
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUPersistentCache\DawnGraphiteCache  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUPersistentCache\DawnGraphiteCache\6VWCYVKWMMHDE22QG7EMTSBPZBGMCJE6  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUPersistentCache\DawnGraphiteCache\6VWCYVKWMMHDE22QG7EMTSBPZBGMCJE6\cache.db  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUPersistentCache\DawnGraphiteCache\6VWCYVKWMMHDE22QG7EMTSBPZBGMCJE6\cache.db-wal  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GPUPersistentCache\DawnGraphiteCache\6VWCYVKWMMHDE22QG7EMTSBPZBGMCJE6\cache.journal  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GrShaderCache\data_0  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GrShaderCache\data_1  270336
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GrShaderCache\data_2  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GrShaderCache\data_3  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\GrShaderCache\index  262512
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\000003.log  30
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\CURRENT  16
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\LOCK  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\LOG  183
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\MANIFEST-000002  50
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\logs\main.log  774
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Network Persistent State  59
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\NetworkDataMigrated  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Trust Tokens  36864
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Trust Tokens-journal  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\ShaderCache\data_0  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\ShaderCache\data_1  270336
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\ShaderCache\data_2  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\ShaderCache\data_3  8192
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\ShaderCache\index  262512
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary\cache  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary\db  45056
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary\db-journal  0
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary\cache\index-dir  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary\cache\index  24
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary\cache\index-dir\the-real-index  48
 --- smoke-stdout.txt ---
 
+
+--- smoke-stderr.txt ---
+[9296:1221/185551.131:WARNING:electron\shell\common\keyboard_util.cc:280] Invalid accelerator token: MediaPrevTrack
+[9296:1221/185551.131:WARNING:electron\shell\browser\ui\accelerator_util.cc:62] MediaPrevTrack doesn't contain a valid key
+[hotkeys] MediaPrevTrack Error processing argument at index 0, conversion failure from MediaPrevTrack
 
