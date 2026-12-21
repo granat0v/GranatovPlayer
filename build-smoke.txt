@@ -1,4 +1,4 @@
-=== smoke-win 2026-12-21T18:55:50.6271572+00:00 ===
+=== smoke-win 2026-12-21T19:25:45.8225305+00:00 ===
 exe: D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\GranatovPlayer.exe
 alive=True exit=running userData=True
 --- userData ---
@@ -24,7 +24,7 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local State  490
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\lockfile  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Preferences  57
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\settings.json  579
-C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\blob_storage\54b0b9a3-66ad-4e6b-9df2-24252e117125  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\blob_storage\0ceff2d5-9e6b-4669-b228-8014ea969959  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache\Cache_Data  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache\No_Vary_Search  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\electron-preload  1
@@ -73,7 +73,7 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\CURREN
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\LOCK  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\LOG  183
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\MANIFEST-000002  50
-C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\logs\main.log  774
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\logs\main.log  845
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Network Persistent State  59
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\NetworkDataMigrated  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Trust Tokens  36864
@@ -93,7 +93,7 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary\cache\inde
 
 
 --- smoke-stderr.txt ---
-[9296:1221/185551.131:WARNING:electron\shell\common\keyboard_util.cc:280] Invalid accelerator token: MediaPrevTrack
-[9296:1221/185551.131:WARNING:electron\shell\browser\ui\accelerator_util.cc:62] MediaPrevTrack doesn't contain a valid key
+[9376:1221/192546.282:WARNING:electron\shell\common\keyboard_util.cc:280] Invalid accelerator token: MediaPrevTrack
+[9376:1221/192546.282:WARNING:electron\shell\browser\ui\accelerator_util.cc:62] MediaPrevTrack doesn't contain a valid key
 [hotkeys] MediaPrevTrack Error processing argument at index 0, conversion failure from MediaPrevTrack
 
