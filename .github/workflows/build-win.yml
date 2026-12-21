@@ -109,6 +109,9 @@ jobs:
           BLOCKMAP=$(ls dist/*.blockmap 2>/dev/null | head -1)
           ASSETS=("$EXE")
           if [ -n "$BLOCKMAP" ]; then ASSETS+=("$BLOCKMAP"); fi
+          # latest.yml — файл обновлений для electron-updater; без него
+          # автообновление не находит релиз (404).
+          if [ -f dist/latest.yml ]; then ASSETS+=("dist/latest.yml"); fi
           echo "Артефакт: $EXE (v$VER)"
           gh release create "v$VER" "${ASSETS[@]}" \
             --repo "$GITHUB_REPOSITORY" \
