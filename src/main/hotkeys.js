@@ -27,7 +27,7 @@ class Hotkeys {
     if (this.settings.get('mediaHotkeys')) {
       add('MediaPlayPause', 'media-play-pause');
       add('MediaNextTrack', 'media-next');
-      add('MediaPrevTrack', 'media-prev');
+      add('MediaPreviousTrack', 'media-prev');
       add('MediaStop', 'media-stop');
     }
     add(this.settings.get('hotkeyToggle'), 'toggle-visible');
@@ -41,7 +41,7 @@ class Hotkeys {
       this.settings.get('hotkeyToggle'),
       this.settings.get('hotkeyPassthrough'),
       this.settings.get('mediaHotkeys')
-        ? ['MediaPlayPause', 'MediaNextTrack', 'MediaPrevTrack', 'MediaStop']
+        ? ['MediaPlayPause', 'MediaNextTrack', 'MediaPreviousTrack', 'MediaStop']
         : []
     ].flat();
     if (current.includes(accelerator)) return true;

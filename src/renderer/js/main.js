@@ -34,7 +34,7 @@ function hotkeyLabel(accel) {
     .replace('CommandOrControl', 'Ctrl')
     .replace('MediaPlayPause', 'Play/Pause')
     .replace('MediaNextTrack', 'Next')
-    .replace('MediaPrevTrack', 'Prev');
+    .replace('MediaPreviousTrack', 'Prev');
 }
 
 function wireContextMenu() {
