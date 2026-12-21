@@ -1,4 +1,4 @@
-=== smoke-win 2026-12-21T20:52:01.3149020+00:00 ===
+=== smoke-win 2026-12-21T20:55:46.0058252+00:00 ===
 exe: D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\GranatovPlayer.exe
 alive=True exit=running userData=True
 --- userData ---
@@ -25,7 +25,7 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local State  490
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\lockfile  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Preferences  57
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\settings.json  603
-C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\blob_storage\01c67fd8-012c-4c17-aad3-0b43e363b370  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\blob_storage\7f5c73d0-5401-4c51-b6e0-7f04f2fdc3ed  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache\Cache_Data  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache\No_Vary_Search  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\electron-preload  1
@@ -74,7 +74,7 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\CURREN
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\LOCK  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\LOG  183
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\MANIFEST-000002  50
-C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\logs\main.log  6669
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\logs\main.log  6675
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Network Persistent State  59
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\NetworkDataMigrated  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Trust Tokens  36864
@@ -93,29 +93,29 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary\cache\inde
 --- smoke-stdout.txt ---
 
 Checking for update
-Generated new staging user ID: 9b8e8e5b-e59f-5217-be3a-746b46f02bb2
+Generated new staging user ID: 4e3f1e31-170a-53ea-ae79-1b42a4381fc0
 
 --- smoke-stderr.txt ---
-[7176:1221/205201.751:WARNING:electron\shell\common\keyboard_util.cc:280] Invalid accelerator token: MediaPrevTrack
-[7176:1221/205201.751:WARNING:electron\shell\browser\ui\accelerator_util.cc:62] MediaPrevTrack doesn't contain a valid key
+[5616:1221/205547.230:WARNING:electron\shell\common\keyboard_util.cc:280] Invalid accelerator token: MediaPrevTrack
+[5616:1221/205547.230:WARNING:electron\shell\browser\ui\accelerator_util.cc:62] MediaPrevTrack doesn't contain a valid key
 [hotkeys] MediaPrevTrack Error processing argument at index 0, conversion failure from MediaPrevTrack
-Error: Error: Cannot find latest.yml in the latest release artifacts (https://github.com/granat0v/GranatovPlayer/releases/download/v1.0.1/latest.yml): HttpError: 404 
-"method: GET url: https://github.com/granat0v/GranatovPlayer/releases/download/v1.0.1/latest.yml\n\nPlease double check that your authentication token is correct. Due to security reasons, actual status maybe not reported, but 404.\n"
+Error: Error: Cannot find latest.yml in the latest release artifacts (https://github.com/granat0v/GranatovPlayer/releases/download/v1.0.2/latest.yml): HttpError: 404 
+"method: GET url: https://github.com/granat0v/GranatovPlayer/releases/download/v1.0.2/latest.yml\n\nPlease double check that your authentication token is correct. Due to security reasons, actual status maybe not reported, but 404.\n"
 Headers: {
   "cache-control": "no-cache",
   "content-encoding": "gzip",
   "content-length": "29",
   "content-security-policy": "default-src 'none'; base-uri 'self'; connect-src 'self'; form-action 'self'; img-src 'self' data:; script-src 'self'; style-src 'unsafe-inline'",
   "content-type": "text/plain; charset=utf-8",
-  "date": "Mon, 21 Dec 2026 20:52:02 GMT",
+  "date": "Mon, 21 Dec 2026 20:55:47 GMT",
   "referrer-policy": "no-referrer-when-downgrade",
   "server": "github.com",
   "strict-transport-security": "max-age=31536000; includeSubdomains; preload",
   "vary": "X-PJAX, X-PJAX-Container, Turbo-Visit, Turbo-Frame, X-Requested-With, X-GitHub-Client-Version, Accept, Sec-Fetch-Site,Accept-Encoding, Accept, X-Requested-With",
   "x-content-type-options": "nosniff",
   "x-frame-options": "deny",
-  "x-github-edge-region": "iad",
-  "x-github-request-id": "3400:1BC01:251041D:2BADB9B:6B299172",
+  "x-github-edge-region": "westus2",
+  "x-github-request-id": "0C10:2A1C61:267CD7:506992:6B299253",
   "x-xss-protection": "0"
 }
     at createHttpError (D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\resources\app\node_modules\builder-util-runtime\out\httpExecutor.js:53:12)
