@@ -4,6 +4,10 @@ directories:
   output: dist
   buildResources: assets
 compression: normal
+# app.asar на машине пользователя и на чистом раннере не читался Electron:
+# процесс выходил с кодом1 до старта main.js (нет ни логов, ни stderr).
+# Отдаём файлы приложения обычным каталогом resources/app — слой asar исключён.
+asar: false
 files:
   - "!scripts{,/**/*}"
   - "!dist{,/**/*}"
