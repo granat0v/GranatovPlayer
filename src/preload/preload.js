@@ -60,6 +60,9 @@ contextBridge.exposeInMainWorld('gp', {
     info: () => ipcRenderer.invoke('app:info'),
     relaunch: () => ipcRenderer.invoke('app:relaunch')
   },
+  update: {
+    onEvent: (cb) => on('update:event', cb)
+  },
   log: {
     write: (message) => ipcRenderer.send('renderer:log', message),
     ready: () => ipcRenderer.send('renderer:ready')

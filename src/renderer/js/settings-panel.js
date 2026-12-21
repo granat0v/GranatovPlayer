@@ -287,7 +287,9 @@ function refreshInfo() {
   window.gp.app.info().then((info) => {
     el.dataset.loaded = '1';
     el.textContent =
-      'GranatovPlayer 1.0.0 · Electron ' +
+      'GranatovPlayer ' +
+      (info.version || '') +
+      ' · Electron ' +
       info.versions.electron +
       ' · Chromium ' +
       info.versions.chrome +

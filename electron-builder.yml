@@ -29,3 +29,10 @@ nsis:
   shortcutName: GranatovPlayer
   deleteAppDataOnUninstall: false
   artifactName: GranatovPlayer-${version}-setup.${ext}
+  # Дифференциальные обновления: повторные скачивания идут блокмапом
+  # (единицы МБ вместо полного установщика).
+  differentialPackage: true
+publish:
+  provider: github
+  owner: granat0v
+  repo: GranatovPlayer

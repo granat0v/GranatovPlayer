@@ -149,6 +149,15 @@ async function boot() {
     }
   });
 
+  // Автообновление: сообщаем, что скачанная версия применится при выходе.
+  if (window.gp.update && typeof window.gp.update.onEvent === 'function') {
+    window.gp.update.onEvent((e) => {
+      if (e && e.type === 'downloaded') {
+        toast('Обновление ' + e.version + ' установится при выходе из приложения', 5000);
+      }
+    });
+  }
+
   // Первоначальная подсказка: где меню и как вернуть окно.
   if (!get('hintShown')) {
     set('hintShown', true);

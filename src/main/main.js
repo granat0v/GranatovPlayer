@@ -127,6 +127,25 @@ if (!gotLock) {
         if (!win.isDestroyed()) win.webContents.send(channel, payload);
       };
 
+      // Автообновление: при запуске проверяем релиз на GitHub, качаем молча
+      // и устанавливаем при выходе (autoInstallOnAppQuit). В разработке — off.
+      if (app.isPackaged) {
+        try {
+          const { autoUpdater } = require('electron-updater');
+          autoUpdater.autoDownload = true;
+          autoUpdater.autoInstallOnAppQuit = true;
+          autoUpdater.on('update-available', (info) => log('доступно обновление ' + info.version));
+          autoUpdater.on('update-downloaded', (info) => {
+            log('обновление ' + info.version + ' скачано — установится при выходе');
+            send('update:event', { type: 'downloaded', version: info.version });
+          });
+          autoUpdater.on('error', (err) => logError('updater', err));
+          autoUpdater.checkForUpdates().catch((err) => logError('checkForUpdates', err));
+        } catch (err) {
+          logError('updater', err);
+        }
+      }
+
       // Глобальные действия → рендерер.
       hotkeys = new Hotkeys(settings, (action) => {
         if (action === 'toggle-visible') {

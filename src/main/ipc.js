@@ -152,6 +152,7 @@ function registerIpc(ctx) {
   });
 
   ipcMain.handle('app:info', () => ({
+    version: app.getVersion(),
     versions: process.versions,
     isPackaged: app.isPackaged,
     platform: process.platform,

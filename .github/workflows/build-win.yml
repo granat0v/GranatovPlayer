@@ -104,10 +104,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          VER=$(node -p "require('./package.json').version")
           EXE=$(ls dist/*.exe | head -1)
-          echo "Артефакт: $EXE"
-          gh release create v1.0.0 "$EXE" \
+          BLOCKMAP=$(ls dist/*.blockmap 2>/dev/null | head -1)
+          ASSETS=("$EXE")
+          if [ -n "$BLOCKMAP" ]; then ASSETS+=("$BLOCKMAP"); fi
+          echo "Артефакт: $EXE (v$VER)"
+          gh release create "v$VER" "${ASSETS[@]}" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "GranatovPlayer 1.0.0" \
-            --notes "Установщик Windows. Плеер поверх игр: видео, музыка, Liquid Glass." \
-          || gh release upload v1.0.0 "$EXE" --clobber --repo "$GITHUB_REPOSITORY"
+            --target "$GITHUB_SHA" \
+            --title "GranatovPlayer $VER" \
+            --notes "Установщик Windows. Плеер поверх игр: видео, музыка, Liquid Glass. Автообновление: приложение само скачает новые версии." \
+          || gh release upload "v$VER" "${ASSETS[@]}" --clobber --repo "$GITHUB_REPOSITORY"
