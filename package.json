@@ -1,7 +1,7 @@
 {
   "name": "granatovplayer",
   "productName": "GranatovPlayer",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Оверлей-плеер поверх игр: видео и музыка, Liquid Glass, полная настройка",
   "main": "src/main/main.js",
   "author": "Granatov",

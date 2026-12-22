@@ -23,6 +23,7 @@ const DEFAULTS = {
   apiEnabled: true,
   apiSource: 'both',         // both | itunes | deezer
   browserMedia: true,        // контроллер фонового воспроизведения браузера (SMTC)
+  autoMirror: true,          // картинка видео из браузера в оверлее — автоматически
   enrichLocal: true,
   hwAccel: true,
   mediaHotkeys: true,

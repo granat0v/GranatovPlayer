@@ -112,6 +112,11 @@ function buildSheet() {
       switchHtml('browserMedia'),
       'Название, обложка и кнопки, когда играет YouTube, RuTube и т.п.'
     ) +
+    row(
+      'Видеокартинка в оверлее',
+      switchHtml('autoMirror'),
+      'Окно браузера с видео приходит в оверлей само, как только что-то играет'
+    ) +
     row('Обложки для локальных файлов', switchHtml('enrichLocal')) +
     row('Кэш поиска', '<button type="button" class="btn ghost" id="clearCache" style="height:28px;padding:0 12px">Очистить</button>') +
     '<h3>Производительность</h3>' +

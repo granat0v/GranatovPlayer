@@ -83,8 +83,13 @@ function Await($op, $type) {
 
 $lastThumbKey = ''
 $thumbFile = Join-Path $env:TEMP 'gp-smtc-thumb.img'
+$tick = 0
 
 while ($true) {
+  $tick++
+  # Раз в минуту сбираем мусор: WinRT-обёртки (RCW) иначе копятся
+  # и со временем начинают тормозить систему.
+  if ($tick % 60 -eq 0) { [System.GC]::Collect() }
   try {
     $json = $null
     if ($manager) {
@@ -159,5 +164,5 @@ while ($true) {
   } catch {
     EmitError 'poll' $_.Exception
   }
-  Start-Sleep -Milliseconds 700
+  Start-Sleep -Milliseconds 1000
 }

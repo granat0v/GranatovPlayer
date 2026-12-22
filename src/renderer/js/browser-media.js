@@ -4,7 +4,9 @@
 //     media-bridge.ps1) наполняют карточку «Сейчас играет»: название,
 //     обложка, бегущая строка, кнопки play/pause/prev/next уходят в
 //     системные медиа-клавиши — их слушает тот источник, что играет.
-//  2) Зеркало — живая картинка окна браузера поверх игр (захват окна).
+//  2) Зеркало — живая КАРТИНКА видео из окна браузера поверх игр
+//     (захват окна). При включённом «авто-зеркале» оно включается само,
+//     как только что-то играет, — оверлей становится PiP-видео.
 // Приоритет: локальное воспроизведение всегда вытесняет браузерное состояние.
 import * as player from './player.js';
 import { get, state, onSettingsChanged } from './state.js';
@@ -28,7 +30,8 @@ const transportBtns = [
 let smtc = { active: false, playing: false, title: '', artist: '', album: '', thumbUrl: null };
 let smtcShown = false; // np-карточка сейчас показывает браузер
 let smtcWasPlaying = false; // предыдущий тик: для показа окна только по старту
-let mirror = { on: false, sources: [], index: -1, track: null };
+let lastShownKey = ''; // дифф: не переписывать DOM без изменений
+let mirror = { on: false, auto: false, attempted: false, sources: [], index: -1, track: null };
 
 function localActive() {
   return state.qIndex >= 0 && !media.paused;
@@ -36,6 +39,10 @@ function localActive() {
 
 function browserEnabled() {
   return get('browserMedia') !== false;
+}
+
+function autoMirrorEnabled() {
+  return get('autoMirror') !== false;
 }
 
 // ——— Состояния и приоритеты ———
@@ -69,24 +76,60 @@ function applySmtc(data) {
 }
 
 function refresh() {
+  const local = localActive();
+  const autoOn = browserEnabled() && autoMirrorEnabled();
+
+  // Выключили авто-зеркало в настройках — снимаем зеркало, если оно авто.
+  if (mirror.on && mirror.auto && !autoOn) stopMirror();
+  // Локальное воспроизведение всегда важнее зеркала.
+  if (mirror.on && local) stopMirror();
+  // Авто-зеркало: как только браузер играет — сама приходит картинка видео.
+  if (
+    autoOn &&
+    smtc.active &&
+    smtc.playing &&
+    !local &&
+    !mirror.on &&
+    !mirror.attempted
+  ) {
+    mirror.attempted = true;
+    mirror.auto = true;
+    autoStartMirror();
+  }
+  // Сессия браузера кончилась — авто-зеркало убираем (ручное остаётся).
+  if (mirror.on && mirror.auto && !smtc.active) stopMirror();
+  if (!smtc.active && !mirror.on) mirror.attempted = false;
+
   if (mirror.on) {
+    if (smtc.active && smtc.title && fileTitle.textContent !== smtc.title) {
+      fileTitle.textContent = smtc.title;
+    }
     syncHooks();
     return;
   }
-  const show = browserEnabled() && smtc.active && !localActive();
+
+  const show = browserEnabled() && smtc.active && !local;
   if (show) {
     if (!smtcShown) {
       smtcShown = true;
       player.setMode('music');
+      lastShownKey = '';
     }
     const artist = [smtc.artist, smtc.album].filter(Boolean).join(' · ');
-    showExternalNowPlaying(smtc.title || 'Сейчас играет', artist, smtc.thumbUrl);
-    fileTitle.textContent = smtc.title || 'Браузер';
+    // Дифф: DOM-записи только при реальных изменениях (иначе лаги от
+    // перерисовок каждые 700–1000 мс поверх игры).
+    const key = smtc.title + '\u0001' + artist + '\u0001' + (smtc.thumbUrl || '');
+    if (key !== lastShownKey) {
+      lastShownKey = key;
+      showExternalNowPlaying(smtc.title || 'Сейчас играет', artist, smtc.thumbUrl);
+      fileTitle.textContent = smtc.title || 'Браузер';
+    }
     // Показываем оверлей один раз — при старте воспроизведения, а не на каждом
     // тике (иначе окно нельзя скрыть, пока играет браузер).
     if (smtc.playing && !smtcWasPlaying) player.revealOverlay();
   } else if (smtcShown) {
     smtcShown = false;
+    lastShownKey = '';
     if (state.qIndex >= 0) {
       const item = player.getCurrentItem();
       if (item) {
@@ -109,9 +152,29 @@ function refresh() {
 const BROWSER_RE =
   /chrome|chromium|edge|firefox|opera|brave|vivaldi|yandex|youtube|рутуб|rutube|браузер|browser|видео|video/i;
 
+async function listBrowserWindows() {
+  let wins = [];
+  try {
+    wins = await window.gp.desktop.windows();
+  } catch (_) {
+    wins = [];
+  }
+  return wins.filter((w) => w && w.name && BROWSER_RE.test(w.name));
+}
+
+async function autoStartMirror() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return;
+  const browsers = await listBrowserWindows();
+  if (!browsers.length) return; // молча: в авто-режиме тосты не нужны
+  mirror.sources = browsers;
+  mirror.index = -1;
+  await startMirror(browsers[0], true);
+}
+
 async function toggleMirror() {
   if (mirror.on) {
     if (mirror.index + 1 < mirror.sources.length) {
+      mirror.auto = false;
       await startMirror(mirror.sources[mirror.index + 1]);
       return;
     }
@@ -122,23 +185,18 @@ async function toggleMirror() {
     toast('Захват окна недоступен в этой системе');
     return;
   }
-  let wins = [];
-  try {
-    wins = await window.gp.desktop.windows();
-  } catch (_) {
-    wins = [];
-  }
-  const browsers = wins.filter((w) => w && w.name && BROWSER_RE.test(w.name));
+  const browsers = await listBrowserWindows();
   if (!browsers.length) {
     toast('Окно браузера не найдено — откройте YouTube в браузере');
     return;
   }
   mirror.sources = browsers;
   mirror.index = -1;
+  mirror.auto = false;
   await startMirror(browsers[0]);
 }
 
-async function startMirror(source) {
+async function startMirror(source, fromAuto) {
   try {
     // getDisplayMedia + обработчик в основном процессе: подставляется окно
     // браузера, камера не затрагивается, системный пикер не показывается.
@@ -154,6 +212,7 @@ async function startMirror(source) {
     clearMirrorTrack();
     if (!media.paused) media.pause(); // локальное воспроизведение уступает зеркалу
     mirror.on = true;
+    mirror.auto = !!fromAuto;
     mirror.index = mirror.sources.indexOf(source);
     mirror.track = stream.getVideoTracks()[0] || null;
     if (mirror.track) {
@@ -163,13 +222,13 @@ async function startMirror(source) {
     mirrorVideo.hidden = false;
     card.dataset.mirror = '1';
     player.setMode('video');
-    fileTitle.textContent = 'Зеркало: ' + source.name;
+    fileTitle.textContent = source.name;
     player.revealOverlay();
     syncHooks();
-    toast('Зеркало: ' + source.name);
+    if (!fromAuto) toast('Зеркало: ' + source.name);
     mirrorVideo.play().catch(() => {});
   } catch (err) {
-    toast('Не удалось захватить окно браузера');
+    if (!fromAuto) toast('Не удалось захватить окно браузера');
     stopMirror();
   }
 }
@@ -184,11 +243,13 @@ function clearMirrorTrack() {
 }
 
 function stopMirror() {
+  mirror.attempted = true; // ручной стоп/сбой — авто не включает повторно до конца сессии
   clearMirrorTrack();
   mirrorVideo.srcObject = null;
   mirrorVideo.hidden = true;
   delete card.dataset.mirror;
   mirror.on = false;
+  mirror.auto = false;
   mirror.sources = [];
   mirror.index = -1;
   refresh();
@@ -220,7 +281,7 @@ export function init() {
   media.addEventListener('play', refresh);
   media.addEventListener('pause', refresh);
   onSettingsChanged((key) => {
-    if (key === 'browserMedia') refresh();
+    if (key === 'browserMedia' || key === 'autoMirror') refresh();
   });
 }
 
