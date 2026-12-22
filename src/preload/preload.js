@@ -68,7 +68,8 @@ contextBridge.exposeInMainWorld('gp', {
     cmd: (command) => ipcRenderer.send('media:cmd', command)
   },
   desktop: {
-    windows: () => ipcRenderer.invoke('desktop:windows')
+    windows: () => ipcRenderer.invoke('desktop:windows'),
+    use: (id) => ipcRenderer.invoke('desktop:use', id)
   },
   log: {
     write: (message) => ipcRenderer.send('renderer:log', message),

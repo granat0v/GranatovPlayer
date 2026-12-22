@@ -1,7 +1,12 @@
 'use strict';
 // Все обработчики IPC между рендерером и основным процессом.
 const fs = require('fs');
-const { ipcMain, dialog, app, BrowserWindow, desktopCapturer } = require('electron');
+const { ipcMain, dialog, app, BrowserWindow, desktopCapturer, session } = require('electron');
+
+// Зеркало браузера: какое окно захватывать при следующем getDisplayMedia.
+let requestedMirrorId = '';
+const BROWSER_RE =
+  /chrome|chromium|edge|firefox|opera|brave|vivaldi|yandex|youtube|рутуб|rutube|браузер|browser|видео|video/i;
 const musicApi = require('./music-api');
 const tags = require('./tags');
 const { DEFAULTS } = require('./settings');
@@ -24,6 +29,26 @@ function registerIpc(ctx) {
     } catch (_) {
       return [];
     }
+  });
+
+  // Зеркало: рендерер вызывает getDisplayMedia, а этот обработчик подставляет
+  // выбранное окно браузера. Камера не используется вообще — только окна.
+  ipcMain.handle('desktop:use', (_e, id) => {
+    requestedMirrorId = String(id || '');
+    return true;
+  });
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    desktopCapturer
+      .getSources({ types: ['window'] })
+      .then((sources) => {
+        const chosen =
+          (requestedMirrorId && sources.find((s) => s.id === requestedMirrorId)) ||
+          sources.find((s) => BROWSER_RE.test(s.name)) ||
+          null;
+        if (chosen) callback({ video: chosen });
+        else callback({});
+      })
+      .catch(() => callback({}));
   });
 
   ipcMain.handle('settings:set', (_e, key, value) => {

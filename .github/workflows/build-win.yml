@@ -87,6 +87,25 @@ jobs:
           }
           $elog = Join-Path $ud "logs\electron.log"
           if (Test-Path $elog) { $lines += "--- electron.log ---"; $lines += (Get-Content $elog -Raw) }
+          $mlog = Join-Path $ud "logs\main.log"
+          if (Test-Path $mlog) { $lines += "--- main.log ---"; $lines += (Get-Content $mlog -Raw) }
+          # Автономная проверка моста SMTC:6 секунд опроса системных сессий.
+          $lines += "--- media-bridge (6с опроса) ---"
+          try {
+            $bp = Start-Process -FilePath "powershell" `
+              -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File','src\main\media-bridge.ps1' `
+              -RedirectStandardOutput 'bridge-out.txt' -RedirectStandardError 'bridge-err.txt' `
+              -PassThru -WindowStyle Hidden
+            Start-Sleep -Seconds 6
+            if (-not $bp.HasExited) { $bp.Kill() }
+            if (Test-Path 'bridge-out.txt') { $lines += (Get-Content 'bridge-out.txt' | Select-Object -First 8) }
+            if ((Test-Path 'bridge-err.txt') -and ((Get-Item 'bridge-err.txt').Length -gt 0)) {
+              $lines += "--- bridge stderr ---"
+              $lines += (Get-Content 'bridge-err.txt' -Raw)
+            }
+          } catch {
+            $lines += "bridge-start-failed: $($_.Exception.Message)"
+          }
           Set-Content -Path build-smoke.txt -Value $lines -Encoding UTF8
           Get-Process GranatovPlayer -ErrorAction SilentlyContinue | Stop-Process -Force
           git config user.name "github-actions[bot]"

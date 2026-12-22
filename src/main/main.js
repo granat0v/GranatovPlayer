@@ -21,7 +21,10 @@ function startMediaBridge(send) {
   try {
     const { spawn } = require('child_process');
     const ps1 = path.join(__dirname, 'media-bridge.ps1');
-    if (!fs.existsSync(ps1)) return;
+    if (!fs.existsSync(ps1)) {
+      log('media-bridge: файл не найден — ' + ps1);
+      return;
+    }
     mediaBridge = spawn(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1],

@@ -118,7 +118,7 @@ async function toggleMirror() {
     stopMirror();
     return;
   }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
     toast('Захват окна недоступен в этой системе');
     return;
   }
@@ -140,11 +140,12 @@ async function toggleMirror() {
 
 async function startMirror(source) {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
+    // getDisplayMedia + обработчик в основном процессе: подставляется окно
+    // браузера, камера не затрагивается, системный пикер не показывается.
+    await window.gp.desktop.use(source.id);
+    const stream = await navigator.mediaDevices.getDisplayMedia({
       audio: false,
       video: {
-        chromeMediaSource: 'desktop',
-        chromeMediaSourceId: source.id,
         width: { ideal: 1280 },
         height: { ideal: 720 },
         frameRate: { ideal: 30 }

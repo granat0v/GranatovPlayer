@@ -143,6 +143,14 @@ const electronMock = {
   },
   dialog: {
     showOpenDialog: async () => ({ canceled: true, filePaths: [] })
+  },
+  desktopCapturer: {
+    getSources: async () => []
+  },
+  session: {
+    defaultSession: {
+      setDisplayMediaRequestHandler: () => {}
+    }
   }
 };
 
