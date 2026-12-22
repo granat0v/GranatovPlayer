@@ -6,6 +6,12 @@
 $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
+function EmitError([string]$tag, $err) {
+  $obj = [ordered]@{ error = ($tag + ': ' + [string]$err) }
+  [Console]::WriteLine(($obj | ConvertTo-Json -Compress))
+  [Console]::Out.Flush()
+}
+
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -37,27 +43,42 @@ $cmdPs.Runspace = $cmdRunspace
 })
 [void]$cmdPs.BeginInvoke()
 
-function AwaitResult($op) {
-  $guard = 0
-  while ($op.Status.ToString() -eq 'Started' -and $guard -lt 400) {
-    Start-Sleep -Milliseconds 15
-    $guard++
-  }
-  if ($op.Status.ToString() -eq 'Completed') { return $op.GetResults() }
-  return $null
-}
-
+# WinRT SMTC: класс живёт в Windows.Media.Control (не Windows.Media.Playback!).
+# Каноничный паттерн PowerShell 5.1: преобразование WinRT-типа через
+# ContentType=WindowsRuntime + ожидание async через AsTask<T>.Result.
+$manager = $null
+$asTask = $null
 try {
   Add-Type -AssemblyName System.Runtime.WindowsRuntime
-  $manager = AwaitResult ([Windows.Media.Playback.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync())
+  $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+  $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
+  $null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
+  $asTask = @(
+    [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+      $_.Name -eq 'AsTask' -and
+      $_.GetParameters().Count -eq 1 -and
+      $_.GetParameters()[0].ParameterType.Name -eq ('IAsyncOperation' + [char]96 + '1')
+    }
+  )[0]
+  $mgrType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]
+  $manager = $asTask.MakeGenericMethod($mgrType).Invoke($null, @($mgrType::RequestAsync())).Result
 } catch {
-  [Console]::WriteLine('{"error":"smtc-init"}')
-  [Console]::Out.Flush()
+  EmitError 'smtc-init' $_.Exception
   $manager = $null
 }
 if (-not $manager) {
-  [Console]::WriteLine('{"error":"smtc-null"}')
-  [Console]::Out.Flush()
+  EmitError 'smtc-null' 'менеджер SMTC не получен'
+}
+
+function Await($op, $type) {
+  try {
+    $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op))
+    $null = $t.Wait(5000)
+    if ($t.IsCompleted) { return $t.Result }
+  } catch {
+    return $null
+  }
+  return $null
 }
 
 $lastThumbKey = ''
@@ -68,10 +89,19 @@ while ($true) {
     $json = $null
     if ($manager) {
       $session = $manager.GetCurrentSession()
+      if (-not $session) {
+        # Текущая сессия не выбрана — берём первую реально играющую.
+        foreach ($s in $manager.GetSessions()) {
+          if ($s.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing') {
+            $session = $s
+            break
+          }
+        }
+      }
       if ($session) {
         $info = $session.GetPlaybackInfo()
         $timeline = $session.GetTimelineProperties()
-        $props = AwaitResult ($session.TryGetMediaPropertiesAsync())
+        $props = Await ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
         $title = ''
         $artist = ''
         $album = ''
@@ -92,9 +122,9 @@ while ($true) {
         if ($thumbKey -ne $lastThumbKey) {
           $lastThumbKey = $thumbKey
           if ($props -and $props.Thumbnail) {
-            try {
-              $stream = AwaitResult ($props.Thumbnail.OpenReadAsync())
-              if ($stream) {
+            $stream = Await ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+            if ($stream) {
+              try {
                 $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
                 $fs = [System.IO.File]::Create($thumbFile)
                 $net.CopyTo($fs)
@@ -102,9 +132,9 @@ while ($true) {
                 $net.Close()
                 $stream.Dispose()
                 $thumbOut = $thumbFile
+              } catch {
+                $thumbOut = $null
               }
-            } catch {
-              $thumbOut = $null
             }
           }
         }
@@ -127,8 +157,7 @@ while ($true) {
     [Console]::WriteLine($json)
     [Console]::Out.Flush()
   } catch {
-    [Console]::WriteLine('{"error":"poll"}')
-    [Console]::Out.Flush()
+    EmitError 'poll' $_.Exception
   }
   Start-Sleep -Milliseconds 700
 }

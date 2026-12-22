@@ -202,8 +202,17 @@ function isMirrorActive() {
 
 export function init() {
   if (window.gp.smtc && window.gp.smtc.on) {
+    let lastSmtcError = null;
     window.gp.smtc.on((data) => {
-      if (data && data.error) return;
+      if (data && data.error) {
+        // Ошибку моста показываем один раз — иначе молчание не диагностируется.
+        if (browserEnabled() && data.error !== lastSmtcError) {
+          lastSmtcError = data.error;
+          toast('Фон браузера: ' + data.error, 5000);
+        }
+        return;
+      }
+      lastSmtcError = null;
       applySmtc(data);
     });
   }
