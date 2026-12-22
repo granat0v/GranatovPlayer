@@ -1,4 +1,4 @@
-=== smoke-win 2026-12-22T13:02:25.4673316+00:00 ===
+=== smoke-win 2026-12-22T13:08:49.3280151+00:00 ===
 exe: D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\GranatovPlayer.exe
 alive=True exit=running userData=True
 --- userData ---
@@ -25,7 +25,7 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local State  490
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\lockfile  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Preferences  57
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\settings.json  603
-C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\blob_storage\8a3c1364-7308-4948-a8f9-de98464fb82d  1
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\blob_storage\0e8b8db1-b533-4f18-8ee4-b6373bf56350  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache\Cache_Data  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Cache\No_Vary_Search  1
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Code Cache\electron-preload  1
@@ -74,7 +74,7 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\CURREN
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\LOCK  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\LOG  183
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Local Storage\leveldb\MANIFEST-000002  50
-C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\logs\main.log  1003
+C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\logs\main.log  830
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Network Persistent State  59
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\NetworkDataMigrated  0
 C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Network\Trust Tokens  36864
@@ -93,29 +93,26 @@ C:\Users\runneradmin\AppData\Roaming\GranatovPlayer\Shared Dictionary\cache\inde
 --- smoke-stdout.txt ---
 
 Checking for update
-Generated new staging user ID: 486c4588-c473-50e5-bed9-284a9080871d
-Update for version 1.0.2 is not available (latest version: 1.0.2, downgrade is disallowed).
+Generated new staging user ID: 4698d8c4-b9f4-5f96-a9ac-c50d03ff9598
+Update for version 1.0.3 is not available (latest version: 1.0.2, downgrade is disallowed).
 
 --- main.log ---
-[2026-12-22T13:02:25.569Z] === запуск, electron=45.8.2 node=24.24.0 ===
-[2026-12-22T13:02:25.606Z] whenReady
-[2026-12-22T13:02:25.892Z] окно создано
-[2026-12-22T13:02:25.899Z] мост SMTC запущен
-[2026-12-22T13:02:26.141Z] горячие клавиши зарегистрированы
-[2026-12-22T13:02:26.142Z] загрузка D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\resources\app\src\renderer\index.html
-[2026-12-22T13:02:26.452Z] окно показано (fallback300мс)
-[2026-12-22T13:02:27.072Z] рендерер: boot: начало
-[2026-12-22T13:02:27.073Z] loadFile завершён
-[2026-12-22T13:02:27.074Z] рендерер: boot: настройки загружены
-[2026-12-22T13:02:27.076Z] рендерер: boot: интерфейс готов
-[2026-12-22T13:02:27.088Z] рендерер готов
-[2026-12-22T13:02:27.089Z] ready-to-show
-[2026-12-22T13:02:30.603Z] media-bridge: smtc-init
-[2026-12-22T13:02:30.735Z] media-bridge: smtc-null
+[2026-12-22T13:08:49.428Z] === запуск, electron=45.8.2 node=24.24.0 ===
+[2026-12-22T13:08:49.462Z] whenReady
+[2026-12-22T13:08:49.661Z] окно создано
+[2026-12-22T13:08:49.668Z] мост SMTC запущен
+[2026-12-22T13:08:49.812Z] горячие клавиши зарегистрированы
+[2026-12-22T13:08:49.812Z] загрузка D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\resources\app\src\renderer\index.html
+[2026-12-22T13:08:49.929Z] рендерер: boot: начало
+[2026-12-22T13:08:49.937Z] loadFile завершён
+[2026-12-22T13:08:49.939Z] рендерер: boot: настройки загружены
+[2026-12-22T13:08:49.942Z] рендерер: boot: интерфейс готов
+[2026-12-22T13:08:49.961Z] рендерер готов
+[2026-12-22T13:08:49.968Z] ready-to-show
 
 --- media-bridge (6с опроса) ---
-{"error":"smtc-init"}
-{"error":"smtc-null"}
+{"active":false}
+{"active":false}
 {"active":false}
 {"active":false}
 {"active":false}
