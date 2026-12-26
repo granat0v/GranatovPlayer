@@ -361,13 +361,14 @@ public static class GrtvDisplay
         return path.targetInfo.adapterId.LowPart + ":" + path.targetInfo.adapterId.HighPart + ":" + path.targetInfo.targetId;
     }
 
-    private static DEVMODE ReadMode(string gdi, int which)
+    /* DEVMODE — значимый тип, поэтому читаем через out: компилятор Add-Type
+       (C# 5) не разрешает return null из метода, возвращающего структуру. */
+    private static bool TryReadMode(string gdi, int which, out DEVMODE mode)
     {
-        DEVMODE mode = new DEVMODE();
+        mode = new DEVMODE();
         mode.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
         mode.dmDeviceName = new string(new char[32]);
-        if (!EnumDisplaySettingsEx(gdi, which, ref mode, 0)) return null;
-        return mode;
+        return EnumDisplaySettingsEx(gdi, which, ref mode, 0);
     }
 
     public static List<MonitorDto> Monitors()
@@ -428,14 +429,14 @@ public static class GrtvDisplay
 
             if (!String.IsNullOrEmpty(dto.gdi))
             {
-                DEVMODE native = ReadMode(dto.gdi, ENUM_REGISTRY_SETTINGS);
-                if (native != null)
+                DEVMODE native;
+                if (TryReadMode(dto.gdi, ENUM_REGISTRY_SETTINGS, out native))
                 {
                     dto.nativeWidth = native.dmPelsWidth;
                     dto.nativeHeight = native.dmPelsHeight;
                 }
-                DEVMODE current = ReadMode(dto.gdi, ENUM_CURRENT_SETTINGS);
-                if (current != null) dto.fixedOutput = current.dmDisplayFixedOutput;
+                DEVMODE current;
+                if (TryReadMode(dto.gdi, ENUM_CURRENT_SETTINGS, out current)) dto.fixedOutput = current.dmDisplayFixedOutput;
             }
             if (dto.nativeWidth == 0) dto.nativeWidth = dto.width;
             if (dto.nativeHeight == 0) dto.nativeHeight = dto.height;
@@ -496,8 +497,8 @@ public static class GrtvDisplay
             if (String.IsNullOrEmpty(monitor.gdi)) continue;
             if (!String.IsNullOrEmpty(monitorId) && monitor.id != monitorId) continue;
 
-            DEVMODE mode = ReadMode(monitor.gdi, ENUM_CURRENT_SETTINGS);
-            if (mode == null) continue;
+            DEVMODE mode;
+            if (!TryReadMode(monitor.gdi, ENUM_CURRENT_SETTINGS, out mode)) continue;
             mode.dmDisplayFixedOutput = fixedOutput;
             mode.dmFields = mode.dmFields | DM_DISPLAYFIXEDOUTPUT;
             int code = ChangeDisplaySettingsEx(monitor.gdi, ref mode, IntPtr.Zero, CDS_UPDATEREGISTRY, IntPtr.Zero);
@@ -562,8 +563,8 @@ public static class GrtvDisplay
         HashSet<string> seen = new HashSet<string>();
         for (int i = 0; i < 400; i++)
         {
-            DEVMODE mode = ReadMode(gdi, i);
-            if (mode == null) break;
+            DEVMODE mode;
+            if (!TryReadMode(gdi, i, out mode)) break;
             string key = mode.dmPelsWidth + "x" + mode.dmPelsHeight;
             if (!seen.Add(key)) continue;
             ModeDto dto = new ModeDto();
@@ -577,8 +578,8 @@ public static class GrtvDisplay
 
     public static ModeDto CurrentMode(string gdi)
     {
-        DEVMODE mode = ReadMode(gdi, ENUM_CURRENT_SETTINGS);
-        if (mode == null) return null;
+        DEVMODE mode;
+        if (!TryReadMode(gdi, ENUM_CURRENT_SETTINGS, out mode)) return null;
         ModeDto dto = new ModeDto();
         dto.width = mode.dmPelsWidth;
         dto.height = mode.dmPelsHeight;
@@ -601,8 +602,8 @@ public static class GrtvDisplay
     public static SetModeResult SetMode(string gdi, int width, int height, int refresh, string fixedOutputName)
     {
         SetModeResult result = new SetModeResult();
-        DEVMODE mode = ReadMode(gdi, ENUM_CURRENT_SETTINGS);
-        if (mode == null)
+        DEVMODE mode;
+        if (!TryReadMode(gdi, ENUM_CURRENT_SETTINGS, out mode))
         {
             result.code = -1;
             return result;
