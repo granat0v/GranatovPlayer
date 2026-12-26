@@ -42,7 +42,7 @@ jobs:
           # Аннотация видна через API даже когда логи недоступны.
           $flat = (($raw -join ' ') -replace '\s+', ' ')
           if ($flat.Length -gt 900) { $flat = $flat.Substring(0, 900) }
-          Write-Output "::error title=bridge-output::$flat"
+          Write-Output "::notice title=bridge-output::$flat"
           if (-not $json) { Write-Error 'мост не вернул JSON'; exit 1 }
           $data = $json | ConvertFrom-Json
           if ($data.layout -ne 0) { Write-Error "раскладка структур неверна: $($data.struct)"; exit 1 }

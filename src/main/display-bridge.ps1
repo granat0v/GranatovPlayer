@@ -166,6 +166,32 @@ public static class GrtvDisplay
         public int dmPanningHeight;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int left;
+        public int top;
+        public int right;
+        public int bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct MONITORINFOEX
+    {
+        public uint cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szDevice;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT
+    {
+        public int x;
+        public int y;
+    }
+
     // ─────────── константы ───────────
     private const uint QDC_ALL_PATHS = 0x00000001;
     private const uint DISPLAYCONFIG_PATH_ACTIVE = 0x00000001;
@@ -221,6 +247,12 @@ public static class GrtvDisplay
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int ChangeDisplaySettingsEx(string deviceName, ref DEVMODE devMode, IntPtr hwnd, uint flags, IntPtr param);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(POINT point, uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFOEX info);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
@@ -336,6 +368,19 @@ public static class GrtvDisplay
         }
     }
 
+    /* GDI-имя основного монитора: \\.\DISPLAY1 у того, где левый верхний угол (0,0). */
+    private static string PrimaryGdi()
+    {
+        POINT origin = new POINT();
+        IntPtr monitor = MonitorFromPoint(origin, 1); // MONITOR_DEFAULTTOPRIMARY
+        if (monitor == IntPtr.Zero) return "";
+        MONITORINFOEX info = new MONITORINFOEX();
+        info.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFOEX));
+        info.szDevice = new string(new char[32]);
+        if (!GetMonitorInfo(monitor, ref info)) return "";
+        return info.szDevice;
+    }
+
     private static bool Query(out PATH_INFO[] paths, out MODE_INFO[] modes)
     {
         paths = new PATH_INFO[0];
@@ -378,6 +423,7 @@ public static class GrtvDisplay
         MODE_INFO[] modes;
         if (!Query(out paths, out modes)) return list;
 
+        string primaryGdi = PrimaryGdi();
         for (int i = 0; i < paths.Length; i++)
         {
             PATH_INFO path = paths[i];
@@ -406,7 +452,7 @@ public static class GrtvDisplay
             dto.internalPanel = tgtErr == 0 && tgt.outputTechnology == OUTPUT_TECHNOLOGY_INTERNAL;
             dto.scaling = ScalingName(path.targetInfo.scaling);
             dto.active = true;
-            dto.primary = (path.sourceInfo.statusFlags & 0x1) != 0;
+            dto.primary = !String.IsNullOrEmpty(primaryGdi) && String.Equals(dto.gdi, primaryGdi, StringComparison.OrdinalIgnoreCase);
 
             if (path.sourceInfo.modeInfoIdx != MODE_IDX_INVALID && path.sourceInfo.modeInfoIdx < modes.Length)
             {
@@ -425,7 +471,8 @@ public static class GrtvDisplay
                     dto.refresh = (int)Math.Round((double)mi.mode.targetMode.signalInfo.vSyncFreq.Numerator / mi.mode.targetMode.signalInfo.vSyncFreq.Denominator);
                 }
             }
-            if (dto.refresh == 0) dto.refresh = 60;
+            // Виртуальные адаптеры иногда отдают мусорную частоту — приводим к норме.
+            if (dto.refresh < 20 || dto.refresh > 500) dto.refresh = 60;
 
             if (!String.IsNullOrEmpty(dto.gdi))
             {
