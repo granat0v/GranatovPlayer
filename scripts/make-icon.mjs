@@ -182,7 +182,99 @@ const png = Buffer.concat([
   chunk('IEND', Buffer.alloc(0))
 ]);
 
+/* ─────────── ICO для NSIS: 32-битные BMP-кадры нескольких размеров ─────────── */
+const resizeRGBA = (src, srcSize, size) => {
+  const dst = Buffer.alloc(size * size * 4);
+  const scale = srcSize / size;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const x0 = Math.floor(x * scale);
+      const y0 = Math.floor(y * scale);
+      const x1 = Math.min(srcSize, Math.floor((x + 1) * scale));
+      const y1 = Math.min(srcSize, Math.floor((y + 1) * scale));
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      let count = 0;
+      for (let sy = y0; sy < y1; sy++) {
+        for (let sx = x0; sx < x1; sx++) {
+          const i = (sy * srcSize + sx) * 4;
+          const alpha = src[i + 3] / 255;
+          r += src[i] * alpha;
+          g += src[i + 1] * alpha;
+          b += src[i + 2] * alpha;
+          a += src[i + 3];
+          count++;
+        }
+      }
+      const o = (y * size + x) * 4;
+      const weight = a / 255 || 0;
+      dst[o] = weight ? Math.round(r / weight) : 0;
+      dst[o + 1] = weight ? Math.round(g / weight) : 0;
+      dst[o + 2] = weight ? Math.round(b / weight) : 0;
+      dst[o + 3] = Math.round(a / (count || 1));
+    }
+  }
+  return dst;
+};
+
+const bmpFrame = (rgba, size) => {
+  const header = Buffer.alloc(40);
+  header.writeUInt32LE(40, 0);
+  header.writeInt32LE(size, 4);
+  header.writeInt32LE(size * 2, 8); // высота = XOR + AND маски
+  header.writeUInt16LE(1, 12);
+  header.writeUInt16LE(32, 14);
+  header.writeUInt32LE(0, 16);
+  header.writeUInt32LE(size * size * 4, 20);
+
+  const pixels = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const src = ((size - 1 - y) * size + x) * 4; // BMP снизу вверх
+      const dst = (y * size + x) * 4;
+      pixels[dst] = rgba[src + 2]; // B
+      pixels[dst + 1] = rgba[src + 1]; // G
+      pixels[dst + 2] = rgba[src]; // R
+      pixels[dst + 3] = rgba[src + 3]; // A
+    }
+  }
+
+  const maskRow = Math.ceil(size / 32) * 4;
+  const mask = Buffer.alloc(maskRow * size); // все пиксели непрозрачны для маски
+  return Buffer.concat([header, pixels, mask]);
+};
+
+const icoSizes = [16, 24, 32, 48, 64, 128, 256];
+const frames = icoSizes.map((size) => bmpFrame(resizeRGBA(out, OUT, size), size));
+
+const dirHeader = Buffer.alloc(6);
+dirHeader.writeUInt16LE(0, 0);
+dirHeader.writeUInt16LE(1, 2);
+dirHeader.writeUInt16LE(frames.length, 4);
+
+let offset = 6 + frames.length * 16;
+const entries = frames.map((frame, index) => {
+  const size = icoSizes[index];
+  const entry = Buffer.alloc(16);
+  entry[0] = size >= 256 ? 0 : size;
+  entry[1] = size >= 256 ? 0 : size;
+  entry[2] = 0;
+  entry[3] = 0;
+  entry.writeUInt16LE(1, 4);
+  entry.writeUInt16LE(32, 6);
+  entry.writeUInt32LE(frame.length, 8);
+  entry.writeUInt32LE(offset, 12);
+  offset += frame.length;
+  return entry;
+});
+
+const ico = Buffer.concat([dirHeader, ...entries, ...frames]);
+
 const dir = path.join(root, 'assets');
 mkdirSync(dir, { recursive: true });
 writeFileSync(path.join(dir, 'icon.png'), png);
+writeFileSync(path.join(dir, 'icon.ico'), ico);
 console.log('assets/icon.png —', png.length, 'байт,', OUT + '×' + OUT);
+console.log('assets/icon.ico —', ico.length, 'байт, размеры:', icoSizes.join('/'));

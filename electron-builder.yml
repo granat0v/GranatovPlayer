@@ -16,6 +16,7 @@ files:
   - package.json
   - src/**/*
   - assets/icon.png
+  - assets/icon.ico
   - "!scripts{,/**/*}"
   - "!screenshots{,/**/*}"
   - "!dist{,/**/*}"
@@ -23,7 +24,7 @@ files:
   - "!.github{,/**/*}"
 
 win:
-  icon: assets/icon.png
+  icon: assets/icon.ico
   executableName: grtvSprain
   target:
     - target: nsis
@@ -39,8 +40,8 @@ nsis:
   createDesktopShortcut: always
   createStartMenuShortcut: true
   shortcutName: grtvSprain
-  installerIcon: assets/icon.png
-  uninstallerIcon: assets/icon.png
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
   deleteAppDataOnUninstall: false
   runAfterFinish: true
   artifactName: grtvSprain-${version}-setup.${ext}
