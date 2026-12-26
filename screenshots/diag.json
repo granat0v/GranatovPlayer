@@ -1,9 +1,12 @@
 {
   "page": "stretch",
   "stretched": true,
-  "theme": "midnight",
-  "games": 20,
+  "theme": "nebula",
+  "games": 21,
+  "chips": 8,
   "keys": "F8",
   "previewOn": true,
-  "pill": "Растяг активен"
+  "pill": "Растяг включён",
+  "collapsed": true,
+  "glider": "0px"
 }

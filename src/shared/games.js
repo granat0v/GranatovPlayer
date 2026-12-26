@@ -20,6 +20,7 @@
     { id: 'deadlock', name: 'Deadlock', exe: ['deadlock.exe'], letters: 'DL', accent: 'orange', base: '1280x960' },
     { id: 'rivals', name: 'Marvel Rivals', exe: ['MarvelRivals.exe'], letters: 'MR', accent: 'violet', base: '1280x960' },
     { id: 'wot', name: 'Мир танков', exe: ['WorldOfTanks.exe'], letters: 'WoT', accent: 'orange', base: '1280x960' },
+    { id: 'robrun', name: 'RobRun', exe: ['RobRun.exe', 'RobRun-Win64-Shipping.exe', 'RobRunClient.exe'], letters: 'RR', accent: 'orange', base: '1280x960' },
     { id: 'roblox', name: 'Roblox', exe: ['RobloxPlayerBeta.exe'], letters: 'RB', accent: 'violet', base: '1280x720' },
     { id: 'mta', name: 'MTA: San Andreas', exe: ['gta_sa.exe', 'proxy_sa.exe'], letters: 'MTA', accent: 'orange', base: '1024x768' }
   ];

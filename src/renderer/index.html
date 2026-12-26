@@ -11,160 +11,161 @@
     <link rel="stylesheet" href="css/pages.css" />
   </head>
   <body>
-    <div class="bg-aurora" aria-hidden="true">
-      <span class="aurora aurora--a"></span>
-      <span class="aurora aurora--b"></span>
-      <span class="aurora aurora--c"></span>
-      <span class="grid-veil"></span>
+    <div class="bg" aria-hidden="true">
+      <span class="bg__glow bg__glow--a"></span>
+      <span class="bg__glow bg__glow--b"></span>
+      <span class="bg__noise"></span>
     </div>
 
     <div class="app">
-      <!-- ─────────── Титульная строка ─────────── -->
       <header class="titlebar" id="titlebar">
         <div class="brand">
           <span class="brand__mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none">
-              <path d="M3 12h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-              <path d="M7.4 7.4 3 12l4.4 4.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M16.6 7.4 21 12l-4.4 4.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M3.5 12h17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M7.6 7.6 3.5 12l4.1 4.4M16.4 7.6 20.5 12l-4.1 4.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </span>
           <span class="brand__text">
             <strong>grtv<span>Sprain</span></strong>
-            <em>stretch engine <b id="verText">1.0.0</b></em>
+            <em>stretch engine</em>
           </span>
         </div>
 
-        <div class="titlebar__status" id="enginePill" data-state="idle">
-          <span class="dot"></span>
-          <span class="titlebar__statusText" id="engineText">Движок готов</span>
-        </div>
+        <button class="engine-pill" id="enginePill" data-state="idle" title="Состояние движка">
+          <span class="engine-pill__dot"></span>
+          <span class="engine-pill__text" id="engineText">Готов</span>
+          <span class="engine-pill__method" id="engineMethod" hidden></span>
+        </button>
+
+        <div class="titlebar__spacer"></div>
 
         <div class="titlebar__actions">
           <button class="winbtn" id="btnMin" title="Свернуть" aria-label="Свернуть">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            <svg viewBox="0 0 24 24" fill="none"><path d="M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
           </button>
-          <button class="winbtn winbtn--close" id="btnClose" title="Закрыть" aria-label="Закрыть">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          <button class="winbtn winbtn--close" id="btnClose" title="Закрыть (свернётся в трей)" aria-label="Закрыть">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
           </button>
         </div>
       </header>
 
       <div class="shell">
-        <!-- ─────────── Меню ─────────── -->
         <nav class="sidebar" id="sidebar">
-          <span class="nav-glider" id="navGlider" aria-hidden="true"></span>
-          <button class="nav-item is-active" data-page="stretch">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M3 12h18M7.5 7.5 3 12l4.5 4.5M16.5 7.5 21 12l-4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Растяжение</span>
-          </button>
-          <button class="nav-item" data-page="games">
-            <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="18" height="12" rx="4" stroke="currentColor" stroke-width="1.8"/><path d="M8 13h2.4M9.2 11.8v2.4M15 13h.01M17 14.6h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            <span>Игры</span>
-          </button>
-          <button class="nav-item" data-page="binds">
-            <svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="6.5" width="19" height="11" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M6.5 10.5h.01M10 10.5h.01M13.5 10.5h.01M17 10.5h.01M7.5 14h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            <span>Бинды</span>
-            <span class="nav-tag" id="navHotkey">F8</span>
-          </button>
-          <button class="nav-item" data-page="quality">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 14.6 9l6 .8-4.4 4.2 1.1 5.9-5.3-2.9-5.3 2.9L7.8 14 3.4 9.8l6-.8L12 3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-            <span>Качество</span>
-          </button>
-          <button class="nav-item" data-page="settings">
-            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 14.6a7.6 7.6 0 0 0 0-5.2l1.6-1.1-1.9-3.3-1.8.8a7.6 7.6 0 0 0-4.5-2.6L12.5 1h-3.8L8 3.2a7.6 7.6 0 0 0-4.5 2.6l-1.8-.8L-.2 8.3l1.6 1.1a7.6 7.6 0 0 0 0 5.2L-.2 15.7 1.7 19l1.8-.8a7.6 7.6 0 0 0 4.5 2.6l.7 2.2H12.5l.7-2.2a7.6 7.6 0 0 0 4.5-2.6l1.8.8 1.9-3.3-2-1.1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" transform="translate(2.5 0) scale(0.9)"/></svg>
-            <span>Настройки</span>
-          </button>
-          <button class="nav-item" data-page="about">
-            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.6" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5.4M12 7.8h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-            <span>О программе</span>
-          </button>
+          <div class="nav" id="nav">
+            <span class="nav__glider" id="navGlider" aria-hidden="true"></span>
+            <button class="nav-item is-active" data-page="stretch" aria-current="page" title="Растяжение">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M3 12h18M7.5 7.5 3 12l4.5 4.5M16.5 7.5 21 12l-4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="nav-item__label">Растяжение</span>
+            </button>
+            <button class="nav-item" data-page="games" title="Игры">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="18" height="12" rx="4" stroke="currentColor" stroke-width="1.7"/><path d="M8 13h2.4M9.2 11.8v2.4M15 12.8h.01M16.8 14.4h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span class="nav-item__label">Игры</span>
+              <span class="nav-item__badge" id="gamesCount">0</span>
+            </button>
+            <button class="nav-item" data-page="binds" title="Бинды">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="6.5" width="19" height="11" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M6.5 10.5h.01M10 10.5h.01M13.5 10.5h.01M17 10.5h.01M7.5 14h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span class="nav-item__label">Бинды</span>
+              <span class="nav-item__badge nav-item__badge--mono" id="navHotkey">F8</span>
+            </button>
+            <button class="nav-item" data-page="quality" title="Качество">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.6 14.4 9l6 .8-4.3 4.2 1 5.9-5.1-2.8-5.1 2.8 1-5.9L3.6 9.8l6-.8L12 3.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              <span class="nav-item__label">Качество</span>
+            </button>
+            <button class="nav-item" data-page="settings" title="Настройки">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.6v2.2M12 19.2v2.2M4.4 7.8l1.9 1.1M17.7 15.1l1.9 1.1M4.4 16.2l1.9-1.1M17.7 8.9l1.9-1.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span class="nav-item__label">Настройки</span>
+            </button>
+            <button class="nav-item" data-page="about" title="О программе">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.6" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5.4M12 7.9h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+              <span class="nav-item__label">О программе</span>
+            </button>
+          </div>
 
-          <div class="sidebar__spacer"></div>
-
-          <div class="sidebar__card" id="sideCard">
-            <div class="sidebar__cardHead">
-              <span class="pulse-dot" id="sideDot"></span>
-              <strong id="sideState">Растяг выключен</strong>
+          <div class="sidebar__foot">
+            <div class="state-card" id="sideCard">
+              <span class="state-card__dot" id="sideDot"></span>
+              <div class="state-card__text">
+                <strong id="sideState">Растяг выключен</strong>
+                <em id="sideHint">Ждёт бинда в игре</em>
+              </div>
             </div>
-            <p id="sideHint">Нажмите бинд в игре — изображение растянется на весь экран.</p>
-            <div class="sidebar__cardBar"><span id="sideBar"></span></div>
+            <button class="collapse-btn" id="btnCollapse" title="Свернуть меню (Ctrl+B)">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M14 6l-6 6 6 6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Свернуть</span>
+            </button>
           </div>
         </nav>
 
-        <!-- ─────────── Контент ─────────── -->
         <main class="content" id="content">
-          <!-- ═══ Растяжение ═══ -->
+          <!-- ═══════════ Растяжение ═══════════ -->
           <section class="page is-active" data-page="stretch">
             <header class="page-head">
-              <div>
+              <div class="page-head__text">
                 <h1>Растяжение</h1>
-                <p>Один бинд — и картинка растянута на весь экран, без мыла и перезапуска игры.</p>
+                <p>Один бинд включает и выключает растяг. Игра при этом не перезапускается.</p>
               </div>
               <div class="page-head__actions">
-                <button class="btn btn--ghost" id="btnTestStretch">Проверить растяг</button>
-                <button class="btn btn--ghost" id="btnOpenGames">Сменить игру</button>
+                <button class="btn btn--ghost" id="btnTestStretch">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M8 5.5v13l11-6.5-11-6.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                  Проверить
+                </button>
+                <button class="btn btn--ghost" id="btnOpenGames">Игра: <span id="headGameName">—</span></button>
               </div>
             </header>
 
             <div class="card hero" style="--i:0">
-              <div class="hero__left">
-                <div class="game-chip" id="heroGame" data-accent="violet">
-                  <span class="game-chip__badge" id="heroGameBadge">CS</span>
-                  <span class="game-chip__meta">
+              <div class="hero__controls">
+                <button class="game-select" id="heroGame" data-accent="violet">
+                  <span class="game-select__badge" id="heroGameBadge">CS</span>
+                  <span class="game-select__text">
                     <em>Активная игра</em>
                     <strong id="heroGameName">Counter-Strike 2</strong>
                   </span>
-                  <span class="game-chip__chev" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="m8 10 4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  </span>
-                </div>
+                  <svg class="game-select__chev" viewBox="0 0 24 24" fill="none"><path d="m9 10 3 3 3-3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
 
-                <div class="power-wrap">
+                <div class="power-row">
                   <button class="power" id="powerBtn" aria-pressed="false" aria-label="Включить растяжение">
-                    <span class="power__track"></span>
-                    <span class="power__halo"></span>
+                    <span class="power__track"><span class="power__ripple"></span></span>
                     <span class="power__knob">
-                      <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.4v7.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                      <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.6v7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M6.7 6.9a7.6 7.6 0 1 0 10.6 0" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
                     </span>
                   </button>
-                  <div class="power-info">
+                  <div class="power-copy">
                     <strong id="powerState">Выключено</strong>
-                    <span id="powerSub">Растяг ждёт бинда</span>
+                    <em id="powerSub">Жду бинда</em>
                   </div>
+                  <button class="bind-pill" id="heroBind" title="Изменить бинд">
+                    <span class="bind-pill__caps" data-keys="F8"></span>
+                    <span class="bind-pill__edit">изменить</span>
+                  </button>
                 </div>
 
-                <div class="bind-chip" id="heroBind" title="Настроить бинд">
-                  <span class="bind-chip__label">бинд</span>
-                  <span class="bind-chip__keys" data-keys="F8"></span>
-                  <span class="bind-chip__edit">изменить</span>
-                </div>
-
-
-                <div class="stats">
-                  <div class="stat">
-                    <em>Дисплей</em>
-                    <strong id="statDisplay">—</strong>
-                    <span id="statDisplaySub">—</span>
+                <dl class="stats">
+                  <div class="stats__item">
+                    <dt>Дисплей</dt>
+                    <dd id="statDisplay">—</dd>
+                    <small id="statDisplaySub">—</small>
                   </div>
-                  <div class="stat">
-                    <em>Режим</em>
-                    <strong id="statMode">GPU-стретч</strong>
-                    <span id="statModeSub">растянуть</span>
+                  <div class="stats__item">
+                    <dt>Стратегия</dt>
+                    <dd id="statMode">GPU-скейлер</dd>
+                    <small id="statModeSub">растянуть</small>
                   </div>
-                  <div class="stat">
-                    <em>Чёткость</em>
-                    <strong id="statSharp">×1.4</strong>
-                    <span id="statSharpSub">плавная</span>
+                  <div class="stats__item">
+                    <dt>Чёткость</dt>
+                    <dd id="statSharp">×1.5</dd>
+                    <small id="statSharpSub">одна интерполяция</small>
                   </div>
-                </div>
+                </dl>
               </div>
 
-              <div class="hero__right">
+              <div class="hero__preview">
                 <div class="preview" id="preview">
-                  <div class="preview__monitor">
+                  <div class="preview__bezel">
                     <div class="preview__stage">
-                      <div class="preview__game">
+                      <div class="preview__frame">
                         <span class="preview__grid"></span>
                         <span class="preview__sweep"></span>
                         <span class="preview__tag" id="previewTag">4:3</span>
@@ -173,66 +174,83 @@
                       <span class="preview__bar preview__bar--r"></span>
                     </div>
                   </div>
-                  <div class="preview__scale">
+                  <div class="preview__meta">
                     <span class="mono" id="prevFrom">1280×960</span>
-                    <svg viewBox="0 0 40 12" fill="none" aria-hidden="true">
-                      <path d="M1 6h38" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3" />
-                      <path d="M5 2.4 1 6l4 3.6M35 2.4 39 6l-4 3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                    <span class="mono is-accent" id="prevTo">1920×1080</span>
+                    <span class="preview__arrow">
+                      <svg viewBox="0 0 34 10" fill="none"><path d="M1 5h32" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 3"/><path d="M5 2 1 5l4 3M29 2l4 3-4 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
+                    <span class="mono mono--accent" id="prevTo">1920×1080</span>
+                    <span class="preview__ratio" id="prevRatio">×1.13</span>
                   </div>
-                  <div class="preview__caption">
-                    <span id="prevCaption">Растяг выключен — по бокам чёрные полосы</span>
-                  </div>
+                  <p class="preview__caption" id="prevCaption">Растяг выключен — по бокам чёрные полосы</p>
                 </div>
-
+                <div class="fit" id="fitChip">
+                  <span class="fit__dot"></span>
+                  <span id="fitText">Считаю подгонку под ваш экран…</span>
+                </div>
               </div>
             </div>
 
             <div class="grid2">
-              <div class="card card--tight" style="--i:1">
+              <div class="card" style="--i:1">
                 <div class="card__head">
                   <h2>Что делает бинд</h2>
-                  <span class="badge" id="bindModeBadge">только в игре</span>
+                  <span class="tag" id="bindModeBadge">только в игре</span>
                 </div>
-                <ul class="ticks">
-                  <li><b id="stepGame">Counter-Strike 2</b> в фокусе</li>
-                  <li>Нажатие <b id="stepKey">F8</b> переключает растяг</li>
-                  <li>Альт-таб — режим возвращается сам</li>
+                <ul class="steps">
+                  <li><b id="stepGame">Counter-Strike 2</b> получает фокус</li>
+                  <li>Нажатие <b id="stepKey">F8</b> — растяг включается или выключается</li>
+                  <li>Альт-таб и выход из игры возвращают обычный режим</li>
                 </ul>
               </div>
-
-              <div class="card card--tight" style="--i:2">
+              <div class="card" style="--i:2">
                 <div class="card__head">
-                  <h2>Быстрый запуск</h2>
-                  <span class="badge badge--muted" id="procBadge">процессы</span>
+                  <h2>Запущено сейчас</h2>
+                  <button class="link-btn" id="btnRefreshRunning">обновить</button>
                 </div>
-                <div class="proc-list" id="procList">
-                  <div class="proc is-empty">Ищем запущенные игры…</div>
-                </div>
+                <div class="run-list" id="procList"></div>
               </div>
             </div>
           </section>
 
-          <!-- ═══ Игры ═══ -->
+          <!-- ═══════════ Игры ═══════════ -->
           <section class="page" data-page="games">
             <header class="page-head">
-              <div>
+              <div class="page-head__text">
                 <h1>Игры</h1>
-                <p>Выберите игру — у каждой свой бинд, свой режим и своя чёткость.</p>
+                <p>Список собирается сам: Steam, Epic и установленные программы. Любую игру можно добавить вручную.</p>
               </div>
               <div class="page-head__actions">
-                <button class="btn btn--ghost" id="btnDetect">Найти запущенные</button>
+                <button class="btn btn--ghost" id="btnDetect">Найти игры</button>
                 <button class="btn btn--primary" id="btnAddGame">
-                  <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
                   Добавить .exe
                 </button>
               </div>
             </header>
 
-            <div class="toolbar card card--tight" style="--i:0">
+            <div class="card card--flat" style="--i:0">
+              <div class="card__head">
+                <h2>Запущено сейчас</h2>
+                <span class="tag" id="runningBadge">—</span>
+              </div>
+              <div class="chips" id="runningList">
+                <span class="chips__empty">Ищу окна…</span>
+              </div>
+            </div>
+
+            <div class="card card--flat" id="detectedWrap" style="--i:1" hidden>
+              <div class="card__head">
+                <h2>Найдено на компьютере</h2>
+                <span class="tag tag--accent" id="detectedBadge">—</span>
+              </div>
+              <div class="chips" id="detectedList"></div>
+              <p class="hint" id="detectedHint"></p>
+            </div>
+
+            <div class="toolbar" style="--i:2">
               <label class="search">
-                <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.4" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.2" stroke="currentColor" stroke-width="1.8"/><path d="m15.8 15.8 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                 <input id="gameSearch" type="search" placeholder="Поиск игры или .exe" autocomplete="off" />
               </label>
               <div class="seg" id="gameFilter">
@@ -243,78 +261,59 @@
             </div>
 
             <div class="games" id="gamesGrid"></div>
-
             <div class="empty" id="gamesEmpty" hidden>
-              <div class="empty__icon"><svg viewBox="0 0 24 24" fill="none" width="30" height="30"><rect x="2.5" y="5.5" width="19" height="13" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="M8 12h8M10.5 9.5 8 12l2.5 2.5M13.5 9.5 16 12l-2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
               <strong>Ничего не нашлось</strong>
-              <p>Попробуйте другое название или добавьте игру вручную через «Добавить .exe».</p>
+              <p>Попробуйте другое название или добавьте игру через «Добавить .exe».</p>
             </div>
           </section>
 
-          <!-- ═══ Бинды ═══ -->
+          <!-- ═══════════ Бинды ═══════════ -->
           <section class="page" data-page="binds">
             <header class="page-head">
-              <div>
+              <div class="page-head__text">
                 <h1>Бинды</h1>
-                <p>Горячая клавиша включает и выключает растяг. Без конфликтов с игрой.</p>
+                <p>Глобальная клавиша работает поверх игры. Записывается прямо с клавиатуры.</p>
               </div>
             </header>
 
-            <div class="card bind-card" style="--i:0">
-              <div class="bind-card__left">
+            <div class="card bind-hero" style="--i:0">
+              <div class="bind-hero__main">
                 <em>Главный бинд</em>
-                <div class="keycaps" id="mainKeys" data-keys="F8"></div>
-                <span class="bind-card__hint" id="mainBindHint">Нажмите «Записать», затем нужную комбинацию</span>
+                <div class="keycaps keycaps--lg" id="mainKeys" data-keys="F8"></div>
+                <small id="mainBindHint">Нажмите «Записать» и нужную комбинацию</small>
               </div>
-              <div class="bind-card__right">
-                <button class="btn btn--primary" id="btnRecordBind">
-                  <span class="rec-dot"></span> Записать бинд
-                </button>
+              <div class="bind-hero__actions">
+                <button class="btn btn--primary" id="btnRecordBind"><span class="rec-dot"></span> Записать бинд</button>
                 <button class="btn btn--ghost" id="btnClearBind">Сбросить</button>
               </div>
             </div>
 
             <div class="grid2">
               <div class="card" style="--i:1">
-                <div class="card__head">
-                  <h2>Поведение</h2>
-                </div>
+                <div class="card__head"><h2>Поведение</h2></div>
                 <div class="rows">
                   <label class="row">
-                    <span class="row__text">
-                      <strong>Только когда игра в фокусе</strong>
-                      <em>Бинд не сработает в браузере или Discord</em>
-                    </span>
-                    <span class="switch" role="switch" data-setting="foregroundOnly"><input type="checkbox" checked /><i></i></span>
+                    <span class="row__text"><strong>Только когда игра в фокусе</strong><em>В Discord и браузере бинд молчит</em></span>
+                    <span class="switch" role="switch"><input type="checkbox" data-setting="foregroundOnly" /><i></i></span>
                   </label>
                   <label class="row">
-                    <span class="row__text">
-                      <strong>Авто-растяг при входе в игру</strong>
-                      <em>Растяг включится сам, как только окно игры станет активным</em>
-                    </span>
-                    <span class="switch" role="switch" data-setting="autoOnFocus"><input type="checkbox" /><i></i></span>
+                    <span class="row__text"><strong>Авто-растяг при входе в игру</strong><em>Включать самому, когда окно игры становится активным</em></span>
+                    <span class="switch" role="switch"><input type="checkbox" data-setting="autoOnFocus" /><i></i></span>
                   </label>
                   <label class="row">
-                    <span class="row__text">
-                      <strong>Возвращать режим при выходе</strong>
-                      <em>Альт-таб и закрытие игры снимают растяг</em>
-                    </span>
-                    <span class="switch" role="switch" data-setting="restoreOnLeave"><input type="checkbox" checked /><i></i></span>
+                    <span class="row__text"><strong>Возвращать режим при выходе</strong><em>Альт-таб и закрытие игры снимают растяг</em></span>
+                    <span class="switch" role="switch"><input type="checkbox" data-setting="restoreOnLeave" /><i></i></span>
                   </label>
                   <label class="row">
-                    <span class="row__text">
-                      <strong>Уведомление поверх игры</strong>
-                      <em>Короткая плашка «РАСТЯГ ВКЛ / ВЫКЛ» в углу экрана</em>
-                    </span>
-                    <span class="switch" role="switch" data-setting="overlayToast"><input type="checkbox" checked /><i></i></span>
+                    <span class="row__text"><strong>Плашка поверх игры</strong><em>Короткое «РАСТЯГ ВКЛ / ВЫКЛ» в углу</em></span>
+                    <span class="switch" role="switch"><input type="checkbox" data-setting="overlayToast" /><i></i></span>
                   </label>
                 </div>
               </div>
-
               <div class="card" style="--i:2">
                 <div class="card__head">
                   <h2>Бинды игр</h2>
-                  <span class="badge badge--muted">переопределение</span>
+                  <span class="tag">переопределение</span>
                 </div>
                 <div class="bind-list" id="bindList"></div>
                 <p class="hint">Если у игры нет своего бинда — работает главный.</p>
@@ -322,59 +321,74 @@
             </div>
           </section>
 
-          <!-- ═══ Качество ═══ -->
+          <!-- ═══════════ Качество ═══════════ -->
           <section class="page" data-page="quality">
             <header class="page-head">
-              <div>
-                <h1>Качество и чёткость</h1>
-                <p>Растягивает GPU-скейлер видеокарты, а не композитор Windows — поэтому картинка не мылится.</p>
+              <div class="page-head__text">
+                <h1>Качество</h1>
+                <p>grtvSprain масштабирует на уровне вывода изображения: одна интерполяция вместо двух.</p>
               </div>
             </header>
 
             <div class="quality" id="qualityCards">
               <button class="qcard is-active" data-quality="gpu" style="--i:0">
-                <span class="qcard__glow"></span>
                 <span class="qcard__icon">
-                  <svg viewBox="0 0 24 24" fill="none"><path d="M13 2 4.6 13.4h5.2L10 22l8.6-11.6h-5.3L13 2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M13 2.6 5 13.2h5l-.8 8.2 8-10.8h-5l.8-8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
                 </span>
                 <strong>Резкий GPU-стретч</strong>
-                <p>Растягивает скалер видеокарты, минуя композитор Windows. Одна интерполяция вместо двух — картинка не «мылится».</p>
-                <span class="qcard__badge">рекомендуется</span>
+                <p>Тянет скалер видеокарты, минуя композитор Windows.</p>
+                <span class="qcard__tag">рекомендуется</span>
               </button>
               <button class="qcard" data-quality="pixel" style="--i:1">
-                <span class="qcard__glow"></span>
                 <span class="qcard__icon">
-                  <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="3" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="14" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="14" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.7"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.6"/></svg>
                 </span>
-                <strong>Пиксель-в-пиксель ×N</strong>
-                <p>Для разрешений, кратных экрану: пиксель игры — ровный блок N×N. Идеальная чёткость, интерполяции нет.</p>
-                <span class="qcard__badge qcard__badge--alt">максимум чёткости</span>
+                <strong>Пиксель-в-пиксель</strong>
+                <p>Кратное разрешение: пиксель игры — ровный блок N×N.</p>
+                <span class="qcard__tag qcard__tag--alt">максимум чёткости</span>
               </button>
               <button class="qcard" data-quality="aspect" style="--i:2">
-                <span class="qcard__glow"></span>
                 <span class="qcard__icon">
-                  <svg viewBox="0 0 24 24" fill="none"><rect x="2.6" y="6" width="18.8" height="12" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8.2 6v12M15.8 6v12" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2.6"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none"><rect x="2.6" y="6" width="18.8" height="12" rx="1.8" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 6v12M15.8 6v12" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 2.4"/></svg>
                 </span>
                 <strong>С полосами</strong>
-                <p>Пропорции 4:3 сохраняются, растяг не включается. Резко, но по краям чёрные полосы.</p>
-                <span class="qcard__badge qcard__badge--muted">без искажений</span>
+                <p>Пропорции 4:3 сохраняются, растяга нет.</p>
+                <span class="qcard__tag qcard__tag--muted">без искажений</span>
               </button>
             </div>
 
             <div class="grid2">
               <div class="card" style="--i:3">
                 <div class="card__head">
-                  <h2>Пиксель-в-пиксель</h2>
-                  <span class="badge" id="pixelBadge">×1.4</span>
+                  <h2>Подгонка под ваш экран</h2>
+                  <span class="tag tag--accent" id="fitTag">авто</span>
                 </div>
-                <div class="rows">
-                  <label class="row">
-                    <span class="row__text">
-                      <strong>Разрешение картинки игры</strong>
-                      <em>Что игра реально рисует — от этого считаем кратность</em>
-                    </span>
+                <dl class="facts">
+                  <div><dt>Экран</dt><dd id="fitNative">—</dd></div>
+                  <div><dt>Пропорции</dt><dd id="fitAspect">—</dd></div>
+                  <div><dt>Панель</dt><dd id="fitPanel">—</dd></div>
+                  <div><dt>Картинка игры</dt><dd id="fitBase">—</dd></div>
+                </dl>
+                <p class="hint" id="fitNote"></p>
+                <div class="row-inline">
+                  <button class="btn btn--ghost" id="btnApplyFit">Применить рекомендованное</button>
+                  <button class="btn btn--ghost" id="btnScanModes">Проверить режимы</button>
+                </div>
+              </div>
+
+              <div class="card" style="--i:4">
+                <div class="card__head">
+                  <h2>Диагностика</h2>
+                  <span class="tag" id="methodTag">—</span>
+                </div>
+                <div class="diag" id="diagBox"></div>
+                <div class="quality-note" id="pixelNote"></div>
+                <div class="row-inline row-inline--tight">
+                  <label class="mini">
+                    <span>Картинка игры</span>
                     <span class="select">
                       <select id="baseRes">
+                        <option value="1440x1080">1440 × 1080 (4:3)</option>
                         <option value="1280x960">1280 × 960 (4:3)</option>
                         <option value="1024x768">1024 × 768 (4:3)</option>
                         <option value="960x720">960 × 720 (4:3)</option>
@@ -385,46 +399,28 @@
                       </select>
                     </span>
                   </label>
-                  <label class="row">
-                    <span class="row__text">
-                      <strong>Менять разрешение рабочего стола</strong>
-                      <em>Перед растягом ставим кратное разрешение, после — возвращаем обратно</em>
-                    </span>
-                    <span class="switch" role="switch" data-setting="switchMode"><input type="checkbox" /><i></i></span>
-                  </label>
-                  <label class="row">
-                    <span class="row__text">
-                      <strong>Возвращать режим по бинду</strong>
-                      <em>Выключение растяга сразу откатывает разрешение</em>
-                    </span>
-                    <span class="switch" role="switch" data-setting="modeOnToggle"><input type="checkbox" checked /><i></i></span>
-                  </label>
+                  <span class="tag" id="pixelBadge">×1.5</span>
                 </div>
-                <div class="quality-note" id="pixelNote"></div>
               </div>
+            </div>
 
-              <div class="card" style="--i:4">
-                <div class="card__head">
-                  <h2>Почему не мылит</h2>
-                </div>
-                <ul class="ticks ticks--rich">
-                  <li><b>GPU-скейлер</b> вместо DWM: картинку тянет видеокарта в режиме «растянуть», а не композитор Windows с билинейным сглаживанием.</li>
-                  <li><b>Одна интерполяция</b>: если Windows уже растянул рабочий стол, а игра растянута ещё раз — получается двойное размытие. grtvSprain переключает режим вывода, поэтому размытие остаётся одинарным.</li>
-                  <li><b>Целая кратность</b>: когда разрешение игры делит экран нацело (960×540 → 1920×1080), пиксель становится ровным блоком N×N — мыла нет совсем.</li>
-                  <li><b>Без перезапуска</b>: переключение живёт на уровне вывода изображения, игре не нужен рестарт.</li>
-                  <li><b>Совет</b>: в панели NVIDIA / AMD выберите «Масштабирование: на GPU» и включите «Image Sharpening» — grtvSprain держит режим «Растянуть» и не даёт сбросить его обратно.</li>
-                </ul>
-                <div class="quality-status" id="qualityStatus"></div>
-              </div>
+            <div class="card" style="--i:5">
+              <div class="card__head"><h2>Почему не мылит</h2></div>
+              <ul class="steps steps--rich">
+                <li><b>Одна интерполяция.</b> Если Windows растянул рабочий стол, а игра растянута ещё раз — получается двойное размытие. Мы переключаем режим вывода, поэтому размытие остаётся одинарным.</li>
+                <li><b>Панель ноутбука.</b> Встроенные матрицы часто не принимают GPU-скейлинг (ошибка 87). Тогда grtvSprain переключает режим фиксированного вывода панели — DEVMODE.dmDisplayFixedOutput.</li>
+                <li><b>Целая кратность.</b> Когда разрешение игры делит экран нацело (960×540 → 1920×1080), пиксель становится ровным блоком N×N — мыла нет совсем.</li>
+                <li><b>Совет.</b> В панели NVIDIA / AMD выберите «Масштабирование: на GPU» и включите Image Sharpening — grtvSprain удержит режим «растянуть».</li>
+              </ul>
             </div>
           </section>
 
-          <!-- ═══ Настройки ═══ -->
+          <!-- ═══════════ Настройки ═══════════ -->
           <section class="page" data-page="settings">
             <header class="page-head">
-              <div>
+              <div class="page-head__text">
                 <h1>Настройки</h1>
-                <p>Автозапуск, тема и поведение приложения.</p>
+                <p>Автозапуск, оформление, дисплей и обслуживание.</p>
               </div>
             </header>
 
@@ -433,25 +429,16 @@
                 <div class="card__head"><h2>Приложение</h2></div>
                 <div class="rows">
                   <label class="row">
-                    <span class="row__text">
-                      <strong>Запускать с Windows</strong>
-                      <em>grtvSprain стартует вместе с системой и ждёт бинда</em>
-                    </span>
-                    <span class="switch" role="switch" data-setting="autostart"><input type="checkbox" /><i></i></span>
+                    <span class="row__text"><strong>Запускать с Windows</strong><em>Стартует вместе с системой и ждёт бинда</em></span>
+                    <span class="switch" role="switch"><input type="checkbox" data-setting="autostart" /><i></i></span>
                   </label>
                   <label class="row">
-                    <span class="row__text">
-                      <strong>Сворачивать в трей при закрытии</strong>
-                      <em>Бинд продолжает работать, окно прячется</em>
-                    </span>
-                    <span class="switch" role="switch" data-setting="trayOnClose"><input type="checkbox" checked /><i></i></span>
+                    <span class="row__text"><strong>Сворачивать в трей</strong><em>Крестик прячет окно, бинд продолжает работать</em></span>
+                    <span class="switch" role="switch"><input type="checkbox" data-setting="trayOnClose" /><i></i></span>
                   </label>
                   <label class="row">
-                    <span class="row__text">
-                      <strong>Восстанавливать режим при выходе</strong>
-                      <em>Чтобы рабочий стол не остался растянутым</em>
-                    </span>
-                    <span class="switch" role="switch" data-setting="restoreOnExit"><input type="checkbox" checked /><i></i></span>
+                    <span class="row__text"><strong>Восстанавливать режим при выходе</strong><em>Рабочий стол не останется растянутым</em></span>
+                    <span class="switch" role="switch"><input type="checkbox" data-setting="restoreOnExit" /><i></i></span>
                   </label>
                 </div>
               </div>
@@ -459,29 +446,14 @@
               <div class="card" style="--i:1">
                 <div class="card__head"><h2>Оформление</h2></div>
                 <div class="themes" id="themePicker">
-                  <button class="theme is-active" data-theme="nebula">
-                    <span class="theme__swatch theme__swatch--nebula"></span>
-                    <span class="theme__name">Nebula</span>
-                    <span class="theme__desc">фиолет + циан</span>
-                  </button>
-                  <button class="theme" data-theme="midnight">
-                    <span class="theme__swatch theme__swatch--midnight"></span>
-                    <span class="theme__name">Midnight</span>
-                    <span class="theme__desc">глубокий синий</span>
-                  </button>
-                  <button class="theme" data-theme="ember">
-                    <span class="theme__swatch theme__swatch--ember"></span>
-                    <span class="theme__name">Ember</span>
-                    <span class="theme__desc">тёплый янтарь</span>
-                  </button>
+                  <button class="theme is-active" data-theme="nebula"><span class="theme__swatch theme__swatch--nebula"></span><span class="theme__name">Nebula</span></button>
+                  <button class="theme" data-theme="midnight"><span class="theme__swatch theme__swatch--midnight"></span><span class="theme__name">Midnight</span></button>
+                  <button class="theme" data-theme="ember"><span class="theme__swatch theme__swatch--ember"></span><span class="theme__name">Ember</span></button>
                 </div>
-                <div class="rows rows--top">
+                <div class="rows">
                   <label class="row">
-                    <span class="row__text">
-                      <strong>Плавные анимации</strong>
-                      <em>Отключите, если нужна максимальная отзывчивость</em>
-                    </span>
-                    <span class="switch" role="switch" data-setting="animations"><input type="checkbox" checked /><i></i></span>
+                    <span class="row__text"><strong>Плавные анимации</strong><em>Выключите для максимальной отзывчивости</em></span>
+                    <span class="switch" role="switch"><input type="checkbox" data-setting="animations" /><i></i></span>
                   </label>
                 </div>
               </div>
@@ -490,13 +462,8 @@
                 <div class="card__head"><h2>Дисплей</h2></div>
                 <div class="rows">
                   <label class="row">
-                    <span class="row__text">
-                      <strong>Целевой монитор</strong>
-                      <em>Растяг применяется к выбранному дисплею</em>
-                    </span>
-                    <span class="select">
-                      <select id="displaySelect"></select>
-                    </span>
+                    <span class="row__text"><strong>Целевой монитор</strong><em>Куда применять растяг</em></span>
+                    <span class="select"><select id="displaySelect"></select></span>
                   </label>
                 </div>
                 <div class="monitors" id="monitorList"></div>
@@ -504,28 +471,28 @@
 
               <div class="card" style="--i:3">
                 <div class="card__head"><h2>Обслуживание</h2></div>
-                <div class="rows rows--buttons">
+                <div class="row-inline">
                   <button class="btn btn--ghost" id="btnResetStretch">Сбросить растяг</button>
                   <button class="btn btn--ghost" id="btnOpenData">Папка профилей</button>
                   <button class="btn btn--danger" id="btnResetAll">Сбросить всё</button>
                 </div>
-                <p class="hint">Профили хранятся в <span class="mono" id="dataPath">%APPDATA%\grtvSprain</span></p>
+                <p class="hint">Профили: <span class="mono" id="dataPath">%APPDATA%\grtvSprain</span></p>
               </div>
             </div>
           </section>
 
-          <!-- ═══ О программе ═══ -->
+          <!-- ═══════════ О программе ═══════════ -->
           <section class="page" data-page="about">
             <header class="page-head">
-              <div>
+              <div class="page-head__text">
                 <h1>О программе</h1>
-                <p>grtvSprain — маленький движок растяга для тех, кто целится по-старому.</p>
+                <p>Маленький движок растяга для тех, кто целится по-старому.</p>
               </div>
             </header>
 
             <div class="card about" style="--i:0">
-              <div class="about__mark">
-                <svg viewBox="0 0 512 512" aria-hidden="true">
+              <div class="about__mark" aria-hidden="true">
+                <svg viewBox="0 0 512 512">
                   <defs>
                     <linearGradient id="aboutGrad" x1="0" y1="0" x2="1" y2="1">
                       <stop offset="0" stop-color="#7B5CFF" />
@@ -533,19 +500,19 @@
                     </linearGradient>
                   </defs>
                   <rect x="8" y="8" width="496" height="496" rx="120" fill="url(#aboutGrad)" />
-                  <rect x="44" y="44" width="424" height="424" rx="96" fill="#0E1118" />
-                  <path d="M96 256h80m240 0h-80M176 256l60-60v120l-60-60Zm160 0-60-60v120l60-60Z" fill="none" stroke="#F5F8FF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+                  <rect x="46" y="46" width="420" height="420" rx="94" fill="#0C0E13" />
+                  <path d="M150 256h212M196 212l-46 44 46 44M316 212l46 44-46 44" fill="none" stroke="#F2F5FC" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
               </div>
               <div class="about__text">
-                <h2>grtv<span>Sprain</span> <em id="aboutVer">1.0.0</em></h2>
-                <p>Растяг по бинду для CS2, Valorant, Dota 2 и любой игры, которую вы добавите. Масштабирование идёт через GPU в режиме «растянуть» — отсюда резкая картинка без полос.</p>
+                <h2>grtv<span>Sprain</span> <em id="aboutVer">1.1.0</em></h2>
+                <p>Растяг по бинду для CS2, VALORANT, RobRun и любой игры, которую вы добавите. Масштабирование на уровне вывода изображения — отсюда резкая картинка без полос.</p>
                 <div class="about__facts">
                   <span>Electron <b id="factElectron">—</b></span>
-                  <span>Windows <b id="factOs">—</b></span>
+                  <span>Система <b id="factOs">—</b></span>
                   <span>Профили <b>локально</b></span>
                 </div>
-                <div class="about__actions">
+                <div class="row-inline">
                   <a class="btn btn--ghost" id="linkRepo" href="https://github.com/granat0v/GranatovPlayer" target="_blank" rel="noreferrer">GitHub</a>
                   <button class="btn btn--ghost" id="btnCheckUpdate">Проверить обновления</button>
                 </div>
@@ -554,19 +521,19 @@
 
             <div class="grid2">
               <div class="card" style="--i:1">
-                <div class="card__head"><h2>Горячие факты</h2></div>
-                <ul class="ticks">
-                  <li>Работает без инжекта и без бана: меняется только режим вывода изображения.</li>
-                  <li>Возврат режима — по бинду, альт-табу и при выходе.</li>
+                <div class="card__head"><h2>Как это работает</h2></div>
+                <ul class="steps">
+                  <li>Меняется только режим вывода изображения — без инжекта и без вмешательства в игру.</li>
+                  <li>Четыре стратегии: GPU-скейлер, тот же вызов без записи в базу, фиксированный вывод панели, смена разрешения.</li>
                   <li>Профили и настройки не уходят в сеть.</li>
                 </ul>
               </div>
               <div class="card" style="--i:2">
-                <div class="card__head"><h2>Что нового</h2><span class="badge">1.0.0</span></div>
-                <ul class="ticks">
-                  <li>GPU-стретч по бинду и профили под игры</li>
-                  <li>Режим «пиксель-в-пиксель ×N» для максимальной чёткости</li>
-                  <li>Плавные анимации, три темы, плашка поверх игры</li>
+                <div class="card__head"><h2>Что нового</h2><span class="tag tag--accent">1.1.0</span></div>
+                <ul class="steps">
+                  <li>Исправлена ошибка 87: растяг на панелях ноутбуков через DEVMODE</li>
+                  <li>Автопоиск игр в Steam, Epic и установленных программах</li>
+                  <li>Показ любых запущенных окон, автоподгонка под экран, новая анимация меню</li>
                 </ul>
               </div>
             </div>
@@ -575,17 +542,15 @@
       </div>
     </div>
 
-    <!-- ─────────── Уведомления ─────────── -->
     <div class="toasts" id="toasts" aria-live="polite"></div>
 
-    <!-- ─────────── Модалка ─────────── -->
     <div class="modal" id="modal" hidden>
       <div class="modal__backdrop" data-close></div>
       <div class="modal__window" role="dialog" aria-modal="true">
         <header class="modal__head">
           <h2 id="modalTitle">Заголовок</h2>
           <button class="winbtn" data-close aria-label="Закрыть">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 24 24" fill="none"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           </button>
         </header>
         <div class="modal__body" id="modalBody"></div>

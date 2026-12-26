@@ -170,18 +170,24 @@ public static class GrtvDisplay
     private const uint QDC_ALL_PATHS = 0x00000001;
     private const uint DISPLAYCONFIG_PATH_ACTIVE = 0x00000001;
     private const uint SDC_APPLY = 0x00000080;
+    private const uint SDC_VALIDATE = 0x00000040;
     private const uint SDC_USE_SUPPLIED_DISPLAY_CONFIG = 0x00000020;
     private const uint SDC_SAVE_TO_DATABASE = 0x00000200;
     private const uint SDC_ALLOW_CHANGES = 0x00000400;
-    private const uint SDC_VIRTUAL_MODE_AWARE = 0x00008000;
     private const uint MODE_IDX_INVALID = 0xFFFFFFFF;
     private const uint DEVICE_INFO_GET_SOURCE_NAME = 1;
     private const uint DEVICE_INFO_GET_TARGET_NAME = 2;
+    private const uint OUTPUT_TECHNOLOGY_INTERNAL = 0x80000000;
     private const int ENUM_CURRENT_SETTINGS = -1;
+    private const int ENUM_REGISTRY_SETTINGS = -2;
     private const uint CDS_UPDATEREGISTRY = 0x00000001;
     private const int DM_PELSWIDTH = 0x00080000;
     private const int DM_PELSHEIGHT = 0x00100000;
     private const int DM_DISPLAYFREQUENCY = 0x00400000;
+    private const int DM_DISPLAYFIXEDOUTPUT = 0x20000000;
+    private const int DMDFO_DEFAULT = 0;
+    private const int DMDFO_STRETCH = 1;
+    private const int DMDFO_CENTER = 2;
     private const int DISP_CHANGE_SUCCESSFUL = 0;
 
     [DllImport("user32.dll")]
@@ -237,6 +243,10 @@ public static class GrtvDisplay
         public string scaling;
         public bool primary;
         public bool active;
+        public bool internalPanel;
+        public int nativeWidth;
+        public int nativeHeight;
+        public int fixedOutput;
     }
 
     public class ModeDto
@@ -253,6 +263,16 @@ public static class GrtvDisplay
         public int pid;
     }
 
+    public class ApplyResult
+    {
+        public bool ok;
+        public string method;
+        public int code;
+        public string scaling;
+        public int fixedOutput;
+        public string detail;
+    }
+
     public static int StructCheck()
     {
         // Контроль раскладки: если размеры не совпали с MSDN — структуры собраны неверно.
@@ -260,6 +280,12 @@ public static class GrtvDisplay
         int modes = Marshal.SizeOf(typeof(MODE_INFO));
         if (paths != 72 || modes != 64) return paths * 1000 + modes;
         return 0;
+    }
+
+    public static string SelfTestInfo()
+    {
+        return "paths=" + Marshal.SizeOf(typeof(PATH_INFO)) + ";modes=" + Marshal.SizeOf(typeof(MODE_INFO)) +
+               ";devmode=" + Marshal.SizeOf(typeof(DEVMODE)) + ";target=" + Marshal.SizeOf(typeof(TARGET_DEVICE_NAME));
     }
 
     private static string ScalingName(uint scaling)
@@ -288,6 +314,28 @@ public static class GrtvDisplay
         }
     }
 
+    private static string FixedOutputName(int value)
+    {
+        switch (value)
+        {
+            case 0: return "default";
+            case 1: return "stretch";
+            case 2: return "center";
+            default: return "unknown";
+        }
+    }
+
+    public static int FixedOutputValue(string name)
+    {
+        switch ((name ?? "").ToLowerInvariant())
+        {
+            case "stretch": return DMDFO_STRETCH;
+            case "center":
+            case "centered": return DMDFO_CENTER;
+            default: return DMDFO_DEFAULT;
+        }
+    }
+
     private static bool Query(out PATH_INFO[] paths, out MODE_INFO[] modes)
     {
         paths = new PATH_INFO[0];
@@ -313,9 +361,18 @@ public static class GrtvDisplay
         return path.targetInfo.adapterId.LowPart + ":" + path.targetInfo.adapterId.HighPart + ":" + path.targetInfo.targetId;
     }
 
+    private static DEVMODE ReadMode(string gdi, int which)
+    {
+        DEVMODE mode = new DEVMODE();
+        mode.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+        mode.dmDeviceName = new string(new char[32]);
+        if (!EnumDisplaySettingsEx(gdi, which, ref mode, 0)) return null;
+        return mode;
+    }
+
     public static List<MonitorDto> Monitors()
     {
-        var list = new List<MonitorDto>();
+        List<MonitorDto> list = new List<MonitorDto>();
         PATH_INFO[] paths;
         MODE_INFO[] modes;
         if (!Query(out paths, out modes)) return list;
@@ -326,13 +383,13 @@ public static class GrtvDisplay
             if ((path.flags & DISPLAYCONFIG_PATH_ACTIVE) == 0) continue;
             if (path.targetInfo.targetAvailable == 0) continue;
 
-            var src = new SOURCE_DEVICE_NAME();
+            SOURCE_DEVICE_NAME src = new SOURCE_DEVICE_NAME();
             src.type = DEVICE_INFO_GET_SOURCE_NAME;
             src.size = (uint)Marshal.SizeOf(typeof(SOURCE_DEVICE_NAME));
             src.adapterId = path.sourceInfo.adapterId;
             src.id = path.sourceInfo.id;
 
-            var tgt = new TARGET_DEVICE_NAME();
+            TARGET_DEVICE_NAME tgt = new TARGET_DEVICE_NAME();
             tgt.type = DEVICE_INFO_GET_TARGET_NAME;
             tgt.size = (uint)Marshal.SizeOf(typeof(TARGET_DEVICE_NAME));
             tgt.adapterId = path.targetInfo.adapterId;
@@ -341,10 +398,11 @@ public static class GrtvDisplay
             int srcErr = GetSourceName(ref src);
             int tgtErr = GetTargetName(ref tgt);
 
-            var dto = new MonitorDto();
+            MonitorDto dto = new MonitorDto();
             dto.id = PathKey(path);
             dto.gdi = srcErr == 0 ? src.viewGdiDeviceName : "";
-            dto.name = tgtErr == 0 ? tgt.friendlyName : "Дисплей";
+            dto.name = tgtErr == 0 && !String.IsNullOrEmpty(tgt.friendlyName) ? tgt.friendlyName : "Дисплей";
+            dto.internalPanel = tgtErr == 0 && tgt.outputTechnology == OUTPUT_TECHNOLOGY_INTERNAL;
             dto.scaling = ScalingName(path.targetInfo.scaling);
             dto.active = true;
             dto.primary = (path.sourceInfo.statusFlags & 0x1) != 0;
@@ -367,74 +425,148 @@ public static class GrtvDisplay
                 }
             }
             if (dto.refresh == 0) dto.refresh = 60;
+
+            if (!String.IsNullOrEmpty(dto.gdi))
+            {
+                DEVMODE native = ReadMode(dto.gdi, ENUM_REGISTRY_SETTINGS);
+                if (native != null)
+                {
+                    dto.nativeWidth = native.dmPelsWidth;
+                    dto.nativeHeight = native.dmPelsHeight;
+                }
+                DEVMODE current = ReadMode(dto.gdi, ENUM_CURRENT_SETTINGS);
+                if (current != null) dto.fixedOutput = current.dmDisplayFixedOutput;
+            }
+            if (dto.nativeWidth == 0) dto.nativeWidth = dto.width;
+            if (dto.nativeHeight == 0) dto.nativeHeight = dto.height;
             list.Add(dto);
         }
         return list;
     }
 
-    public static int SetScaling(string monitorId, string scalingName)
+    // ─────────── масштабирование: несколько стратегий ───────────
+    private static ApplyResult TryDisplayConfig(string monitorId, uint scaling, uint extraFlags, bool validate)
     {
+        ApplyResult result = new ApplyResult();
+        result.scaling = ScalingName(scaling);
+        result.method = "displayconfig";
+
         PATH_INFO[] paths;
         MODE_INFO[] modes;
-        if (!Query(out paths, out modes)) return -1;
+        if (!Query(out paths, out modes))
+        {
+            result.ok = false;
+            result.code = -1;
+            result.detail = "QueryDisplayConfig";
+            return result;
+        }
 
-        uint scaling = ScalingValue(scalingName);
         bool found = false;
         for (int i = 0; i < paths.Length; i++)
         {
             if ((paths[i].flags & DISPLAYCONFIG_PATH_ACTIVE) == 0) continue;
-            if (!string.IsNullOrEmpty(monitorId) && monitorId != PathKey(paths[i])) continue;
+            if (!String.IsNullOrEmpty(monitorId) && monitorId != PathKey(paths[i])) continue;
             paths[i].targetInfo.scaling = scaling;
             found = true;
         }
-        if (!found) return -2;
-
-        uint flags = SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES | SDC_SAVE_TO_DATABASE | SDC_VIRTUAL_MODE_AWARE;
-        return SetDisplayConfig((uint)paths.Length, paths, (uint)modes.Length, modes, flags);
-    }
-
-    public static ModeDto CurrentMode(string gdi)
-    {
-        var mode = new DEVMODE();
-        mode.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
-        if (!EnumDisplaySettingsEx(gdi, ENUM_CURRENT_SETTINGS, ref mode, 0)) return null;
-        var dto = new ModeDto();
-        dto.width = mode.dmPelsWidth;
-        dto.height = mode.dmPelsHeight;
-        dto.refresh = mode.dmDisplayFrequency;
-        return dto;
-    }
-
-    public static int SetMode(string gdi, int width, int height, int refresh)
-    {
-        var mode = new DEVMODE();
-        mode.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
-        mode.dmDeviceName = new string(new char[32]);
-        if (!EnumDisplaySettingsEx(gdi, ENUM_CURRENT_SETTINGS, ref mode, 0)) return -1;
-        mode.dmPelsWidth = width;
-        mode.dmPelsHeight = height;
-        mode.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
-        if (refresh > 0)
+        if (!found)
         {
-            mode.dmDisplayFrequency = refresh;
-            mode.dmFields |= DM_DISPLAYFREQUENCY;
+            result.ok = false;
+            result.code = -2;
+            result.detail = "нет активного пути для дисплея";
+            return result;
         }
-        int result = ChangeDisplaySettingsEx(gdi, ref mode, IntPtr.Zero, CDS_UPDATEREGISTRY, IntPtr.Zero);
-        return result == DISP_CHANGE_SUCCESSFUL ? 0 : result;
+
+        // SDC_VALIDATE только проверяет конфигурацию — режим не меняется.
+        uint flags = SDC_USE_SUPPLIED_DISPLAY_CONFIG | extraFlags | (validate ? SDC_VALIDATE : SDC_APPLY);
+        int code = SetDisplayConfig((uint)paths.Length, paths, (uint)modes.Length, modes, flags);
+        result.ok = code == 0;
+        result.code = code;
+        result.detail = code == 0 ? "ok" : "SetDisplayConfig=" + code;
+        return result;
+    }
+
+    public static int ApplyFixedOutput(string monitorId, int fixedOutput)
+    {
+        List<MonitorDto> monitors = Monitors();
+        int touched = -1;
+        for (int i = 0; i < monitors.Count; i++)
+        {
+            MonitorDto monitor = monitors[i];
+            if (String.IsNullOrEmpty(monitor.gdi)) continue;
+            if (!String.IsNullOrEmpty(monitorId) && monitor.id != monitorId) continue;
+
+            DEVMODE mode = ReadMode(monitor.gdi, ENUM_CURRENT_SETTINGS);
+            if (mode == null) continue;
+            mode.dmDisplayFixedOutput = fixedOutput;
+            mode.dmFields = mode.dmFields | DM_DISPLAYFIXEDOUTPUT;
+            int code = ChangeDisplaySettingsEx(monitor.gdi, ref mode, IntPtr.Zero, CDS_UPDATEREGISTRY, IntPtr.Zero);
+            if (code == DISP_CHANGE_SUCCESSFUL) touched = 0;
+            else if (touched < 0) touched = code;
+        }
+        return touched;
+    }
+
+    /* Порядок стратегий: GPU-скейлер → GPU без записи в базу → фиксированный
+       вывод панели (ноутбуки, где SetDisplayConfig отдаёт 87). */
+    public static ApplyResult ApplyScaling(string monitorId, string scalingName)
+    {
+        uint scaling = ScalingValue(scalingName);
+
+        ApplyResult result = TryDisplayConfig(monitorId, scaling, SDC_ALLOW_CHANGES | SDC_SAVE_TO_DATABASE, false);
+        if (result.ok)
+        {
+            result.method = "gpu";
+            return result;
+        }
+        int firstCode = result.code;
+
+        ApplyResult second = TryDisplayConfig(monitorId, scaling, SDC_ALLOW_CHANGES, false);
+        if (second.ok)
+        {
+            second.method = "gpu-temp";
+            return second;
+        }
+
+        int fixedOutput = scaling == 3 ? DMDFO_STRETCH : (scaling == 2 ? DMDFO_CENTER : DMDFO_DEFAULT);
+        int panelCode = ApplyFixedOutput(monitorId, fixedOutput);
+
+        ApplyResult panel = new ApplyResult();
+        panel.scaling = ScalingName(scaling);
+        panel.fixedOutput = fixedOutput;
+        panel.code = panelCode;
+        if (panelCode == 0)
+        {
+            panel.ok = true;
+            panel.method = fixedOutput == DMDFO_STRETCH ? "panel" : "panel-default";
+            panel.detail = "gpu=" + firstCode + ";panel=ok";
+            return panel;
+        }
+
+        panel.ok = false;
+        panel.method = "none";
+        panel.detail = "gpu=" + firstCode + ";panel=" + panelCode;
+        return panel;
+    }
+
+    /* Безопасная проверка для CI: спрашиваем Windows, приняла бы она режим,
+       ничего не переключая. */
+    public static ApplyResult ValidateScaling(string monitorId, string scalingName)
+    {
+        return TryDisplayConfig(monitorId, ScalingValue(scalingName), SDC_ALLOW_CHANGES, true);
     }
 
     public static List<ModeDto> Modes(string gdi)
     {
-        var list = new List<ModeDto>();
-        var seen = new HashSet<string>();
+        List<ModeDto> list = new List<ModeDto>();
+        HashSet<string> seen = new HashSet<string>();
         for (int i = 0; i < 400; i++)
         {
-            var mode = new DEVMODE();
-            mode.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
-            if (!EnumDisplaySettingsEx(gdi, i, ref mode, 0)) break;
+            DEVMODE mode = ReadMode(gdi, i);
+            if (mode == null) break;
             string key = mode.dmPelsWidth + "x" + mode.dmPelsHeight;
             if (!seen.Add(key)) continue;
-            var dto = new ModeDto();
+            ModeDto dto = new ModeDto();
             dto.width = mode.dmPelsWidth;
             dto.height = mode.dmPelsHeight;
             dto.refresh = mode.dmDisplayFrequency;
@@ -443,25 +575,74 @@ public static class GrtvDisplay
         return list;
     }
 
+    public static ModeDto CurrentMode(string gdi)
+    {
+        DEVMODE mode = ReadMode(gdi, ENUM_CURRENT_SETTINGS);
+        if (mode == null) return null;
+        ModeDto dto = new ModeDto();
+        dto.width = mode.dmPelsWidth;
+        dto.height = mode.dmPelsHeight;
+        dto.refresh = mode.dmDisplayFrequency;
+        return dto;
+    }
+
+    public class SetModeResult
+    {
+        public bool ok;
+        public int code;
+        public int fixedOutput;
+        public int width;
+        public int height;
+        public int refresh;
+    }
+
+    /* Смена разрешения с одновременной установкой режима «растянуть» —
+       так работает растяг на панелях ноутбуков, где GPU-скейлер недоступен. */
+    public static SetModeResult SetMode(string gdi, int width, int height, int refresh, string fixedOutputName)
+    {
+        SetModeResult result = new SetModeResult();
+        DEVMODE mode = ReadMode(gdi, ENUM_CURRENT_SETTINGS);
+        if (mode == null)
+        {
+            result.code = -1;
+            return result;
+        }
+        mode.dmPelsWidth = width;
+        mode.dmPelsHeight = height;
+        mode.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
+        if (refresh > 0)
+        {
+            mode.dmDisplayFrequency = refresh;
+            mode.dmFields = mode.dmFields | DM_DISPLAYFREQUENCY;
+        }
+        if (!String.IsNullOrEmpty(fixedOutputName))
+        {
+            mode.dmDisplayFixedOutput = FixedOutputValue(fixedOutputName);
+            mode.dmFields = mode.dmFields | DM_DISPLAYFIXEDOUTPUT;
+        }
+        int code = ChangeDisplaySettingsEx(gdi, ref mode, IntPtr.Zero, CDS_UPDATEREGISTRY, IntPtr.Zero);
+        result.code = code;
+        result.ok = code == DISP_CHANGE_SUCCESSFUL;
+        result.fixedOutput = mode.dmDisplayFixedOutput;
+        result.width = width;
+        result.height = height;
+        result.refresh = refresh;
+        return result;
+    }
+
     public static ForegroundDto Foreground()
     {
-        var dto = new ForegroundDto();
+        ForegroundDto dto = new ForegroundDto();
         IntPtr hwnd = GetForegroundWindow();
         if (hwnd == IntPtr.Zero) return dto;
         uint pid;
         GetWindowThreadProcessId(hwnd, out pid);
         dto.pid = (int)pid;
         try { dto.process = Process.GetProcessById((int)pid).ProcessName + ".exe"; } catch { dto.process = ""; }
-        var sb = new StringBuilder(512);
+        StringBuilder sb = new StringBuilder(512);
         GetWindowTextW(hwnd, sb, sb.Capacity);
         dto.title = sb.ToString();
         return dto;
-    }
-
-    public static string SelfTestInfo()
-    {
-        return "paths=" + Marshal.SizeOf(typeof(PATH_INFO)) + ";modes=" + Marshal.SizeOf(typeof(MODE_INFO)) +
-               ";devmode=" + Marshal.SizeOf(typeof(DEVMODE)) + ";target=" + Marshal.SizeOf(typeof(TARGET_DEVICE_NAME));
     }
 }
 '@
@@ -493,6 +674,10 @@ function Get-StatePayload {
         refresh = $_.refresh
         scaling = $_.scaling
         primary = $_.primary
+        internalPanel = $_.internalPanel
+        nativeWidth = $_.nativeWidth
+        nativeHeight = $_.nativeHeight
+        fixedOutput = $_.fixedOutput
       }
     })
   } catch {
@@ -501,17 +686,58 @@ function Get-StatePayload {
   return @{ ok = ($null -eq $errorText); monitors = $monitors; error = $errorText; struct = [GrtvDisplay]::SelfTestInfo() }
 }
 
+# Любые приложения с окном: имя процесса, заголовок, путь (если доступен).
+function Get-WindowApps {
+  $blocked = @(
+    'explorer', 'grtvsprain', 'searchhost', 'startmenuexperiencehost', 'shellexperiencehost',
+    'textinputhost', 'applicationframehost', 'systemsettings', 'lockapp', 'dwm', 'taskmgr',
+    'powershell', 'windowsterminal', 'conhost', 'runtimebroker', 'nvidia share', 'msedgewebview2'
+  )
+  $apps = @()
+  try {
+    $list = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 }
+    foreach ($p in $list) {
+      $name = $p.ProcessName
+      if ($blocked -contains $name.ToLowerInvariant()) { continue }
+      $title = $p.MainWindowTitle
+      if ([string]::IsNullOrWhiteSpace($title)) { continue }
+      $path = $null
+      try { $path = $p.Path } catch { $path = $null }
+      $apps += @{
+        process = $name + '.exe'
+        title = $title
+        pid = $p.Id
+        path = $path
+      }
+    }
+  } catch { }
+  return $apps
+}
+
 if ($SelfTest) {
-  # Самопроверка для CI: компиляция C#, раскладка структур, чтение дисплеев и фокуса.
+  # Самопроверка для CI: компиляция C#, раскладка структур, чтение дисплеев,
+  # фокуса и — отдельно — что стратегии масштабирования вообще отвечают кодом,
+  # а не падают всем приложением.
   $layout = [GrtvDisplay]::StructCheck()
   $state = Get-StatePayload
   $fg = [GrtvDisplay]::Foreground()
+  $probe = $null
+  try {
+    # Только SDC_VALIDATE: экран не переключается, ответ драйвера виден в логе.
+    $probe = [GrtvDisplay]::ValidateScaling($null, 'stretch')
+    $aspect = [GrtvDisplay]::ValidateScaling($null, 'aspectratio')
+  } catch {
+    $probe = @{ ok = $false; method = 'exception'; detail = $_.Exception.Message }
+    $aspect = $null
+  }
   Send-Json @{
     ok = ($layout -eq 0 -and $state.ok)
     layout = $layout
     struct = $state.struct
     monitors = $state.monitors
     foreground = @{ process = $fg.process; title = $fg.title }
+    windows = @(Get-WindowApps).Count
+    scalingProbe = @{ ok = $probe.ok; method = $probe.method; code = $probe.code; detail = $probe.detail; aspectCode = $(if ($aspect) { $aspect.code } else { $null }) }
     stateError = $state.error
   }
   exit 0
@@ -540,15 +766,31 @@ while ($true) {
       }
 
       'scaling' {
-        $err = [GrtvDisplay]::SetScaling($request.monitor, $request.mode)
+        $result = [GrtvDisplay]::ApplyScaling($request.monitor, $request.mode)
         $state = Get-StatePayload
-        Send-Json @{ id = $id; ok = ($err -eq 0); code = $err; monitors = $state.monitors; error = $(if ($err -eq 0) { $null } else { "SetDisplayConfig: $err" }) }
+        Send-Json @{
+          id = $id
+          ok = $result.ok
+          method = $result.method
+          code = $result.code
+          detail = $result.detail
+          fixedOutput = $result.fixedOutput
+          monitors = $state.monitors
+          error = $(if ($result.ok) { $null } else { "масштабирование: " + $result.detail })
+        }
       }
 
       'setMode' {
-        $err = [GrtvDisplay]::SetMode($request.gdi, [int]$request.width, [int]$request.height, [int]$request.refresh)
+        $result = [GrtvDisplay]::SetMode($request.gdi, [int]$request.width, [int]$request.height, [int]$request.refresh, $request.fixedOutput)
         $state = Get-StatePayload
-        Send-Json @{ id = $id; ok = ($err -eq 0); code = $err; monitors = $state.monitors; error = $(if ($err -eq 0) { $null } else { "ChangeDisplaySettingsEx: $err" }) }
+        Send-Json @{
+          id = $id
+          ok = $result.ok
+          code = $result.code
+          fixedOutput = $result.fixedOutput
+          monitors = $state.monitors
+          error = $(if ($result.ok) { $null } else { "ChangeDisplaySettingsEx: " + $result.code })
+        }
       }
 
       'currentMode' {
@@ -561,13 +803,23 @@ while ($true) {
         Send-Json @{ id = $id; ok = $true; modes = $modes }
       }
 
+      'fixedOutput' {
+        $code = [GrtvDisplay]::ApplyFixedOutput($request.monitor, [int]$request.value)
+        $state = Get-StatePayload
+        Send-Json @{ id = $id; ok = ($code -eq 0); code = $code; monitors = $state.monitors }
+      }
+
       'foreground' {
         $fg = [GrtvDisplay]::Foreground()
         Send-Json @{ id = $id; ok = $true; process = $fg.process; title = $fg.title; pid = $fg.pid }
       }
 
+      'windows' {
+        Send-Json @{ id = $id; ok = $true; apps = @(Get-WindowApps) }
+      }
+
       'struct' {
-        Send-Json @{ id = $id; ok = ($true); layout = [GrtvDisplay]::StructCheck(); struct = [GrtvDisplay]::SelfTestInfo() }
+        Send-Json @{ id = $id; ok = $true; layout = [GrtvDisplay]::StructCheck(); struct = [GrtvDisplay]::SelfTestInfo() }
       }
 
       default { Send-Json @{ id = $id; ok = $false; error = "неизвестная команда: $cmd" } }

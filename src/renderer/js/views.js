@@ -1,432 +1,411 @@
-/* Отрисовка страниц: всё, что видно в окне. */
+/* Отрисовка всех страниц. Никаких обработчиков здесь нет —
+   клики ловит main.js через делегирование. */
 (function () {
   const GS = (window.GS = window.GS || {});
-  const { $, $$, el, esc, renderKeys, resLabel, shortExe } = GS.ui;
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => GS.ui.escapeHTML(value);
+  const helpers = () => GS.helpers;
 
-  const ui = (GS.uiState = { search: '', filter: 'all', recording: false });
-
-  const settings = () => GS.state.settings;
   const QUALITY = {
-    gpu: { name: 'GPU-стретч', sub: 'растянуть' },
+    gpu: { name: 'GPU-скейлер', sub: 'растянуть' },
     pixel: { name: 'Пиксель-в-пиксель', sub: 'целая кратность' },
     aspect: { name: 'С полосами', sub: 'пропорции 4:3' }
   };
 
-  /* ─────────── Движок: плашка и боковая карточка ─────────── */
-  const renderEngine = () => {
-    const pill = $('#enginePill');
-    const text = $('#engineText');
-    const on = GS.state.stretched;
-    const err = GS.state.lastError;
-    if (pill) pill.dataset.state = err ? 'error' : on ? 'on' : 'idle';
-    if (text) {
-      text.textContent = err ? err : on ? 'Растяг активен' : 'Движок готов';
-    }
-    const card = $('#sideCard');
-    if (card) card.classList.toggle('is-on', !!on);
-    const sideState = $('#sideState');
-    if (sideState) sideState.textContent = on ? 'Растяг включён' : 'Растяг выключен';
-    const sideHint = $('#sideHint');
-    if (sideHint) {
-      sideHint.textContent = on
-        ? 'Бинд или альт-таб вернут обычный режим.'
-        : 'Нажмите бинд в игре — изображение растянется на весь экран.';
-    }
-    const bar = $('#sideBar');
-    if (bar) bar.style.width = on ? '100%' : '12%';
+  const baseLabel = (res) => {
+    const parsed = helpers().parseRes(res);
+    return `${parsed.w}×${parsed.h}`;
   };
 
-  /* ─────────── Главная ─────────── */
+  const currentMonitor = () => helpers().monitorById(GS.state.settings.displayId);
+
+  const renderTitle = () => {
+    const stretched = GS.state.stretched;
+    const busy = GS.state.busy;
+    const error = GS.state.lastError;
+    const pill = $('enginePill');
+    const method = $('engineMethod');
+    const text = $('engineText');
+    if (!pill) return;
+    const state = error ? 'error' : busy ? 'busy' : stretched ? 'on' : 'idle';
+    pill.dataset.state = state;
+    text.textContent = error ? 'Ошибка режима' : busy ? 'Переключаю…' : stretched ? 'Растяг включён' : 'Готов';
+    const label = GS.state.method ? helpers().methodLabel(GS.state.method) : '';
+    method.textContent = stretched && label ? label : '';
+    method.hidden = !(stretched && label);
+
+    const card = $('sideCard');
+    const dotState = $('sideState');
+    const hint = $('sideHint');
+    card.classList.toggle('is-on', stretched);
+    dotState.textContent = stretched ? 'Растяг включён' : 'Растяг выключен';
+    const game = helpers().activeGame();
+    const fg = helpers().foregroundGame();
+    hint.textContent = stretched
+      ? GS.state.method
+        ? helpers().methodLabel(GS.state.method)
+        : 'биндина активна'
+      : fg
+        ? `${fg.name} в фокусе`
+        : game
+          ? `Ждёт ${game.name}`
+          : 'Ждёт бинда в игре';
+  };
+
+  const renderNav = () => {
+    const games = GS.state.settings.games.length;
+    const enabled = helpers().enabledGames().length;
+    const count = $('gamesCount');
+    if (count) {
+      count.textContent = String(games);
+      count.title = `${enabled} включено`;
+    }
+    const navHotkey = $('navHotkey');
+    if (navHotkey) {
+      const parts = GS.ui.splitAccelerator(GS.state.settings.hotkey).map((part) => GS.ui.labelFor(part));
+      navHotkey.textContent = parts.length ? parts.join('+') : '—';
+    }
+    const active = document.querySelector('.nav-item.is-active');
+    if (active) GS.ui.moveGlider(active);
+  };
+
   const renderHero = () => {
-    const s = settings();
-    const game = GS.helpers.activeGame();
-    const monitor = GS.helpers.monitorById(s.displayId);
-    const on = !!GS.state.stretched;
-    const quality = QUALITY[s.quality] || QUALITY.gpu;
-    const base = (game && game.base) || s.baseRes;
-    const axes = GS.helpers.scaleAxes(monitor, base);
-    const scale = axes.k;
-    const integerScale = axes.integer;
-
-    if (game) {
-      const badge = $('#heroGameBadge');
-      if (badge) badge.textContent = game.letters || game.name.slice(0, 2).toUpperCase();
-      const name = $('#heroGameName');
-      if (name) name.textContent = game.name;
-      const chip = $('#heroGame');
-      if (chip) chip.dataset.accent = game.accent || 'violet';
-      const step = $('#stepGame');
-      if (step) step.textContent = game.name;
-      const prevFrom = $('#prevFrom');
-      const baseRes = GS.helpers.parseRes(base);
-      if (prevFrom) prevFrom.textContent = resLabel(baseRes.w || 1280, baseRes.h || 960);
+    const settings = GS.state.settings;
+    const game = helpers().activeGame();
+    const btn = $('heroGame');
+    if (btn) {
+      $('heroGameBadge').textContent = game ? game.letters : '—';
+      $('heroGameName').textContent = game ? game.name : 'Игра не выбрана';
+      btn.dataset.accent = game ? game.accent || 'violet' : 'violet';
     }
+    const head = $('headGameName');
+    if (head) head.textContent = game ? game.name : 'не выбрана';
 
-    const power = $('#powerBtn');
-    if (power) power.setAttribute('aria-pressed', on ? 'true' : 'false');
-    const powerState = $('#powerState');
-    if (powerState) powerState.textContent = on ? 'Включено' : 'Выключено';
-    const powerSub = $('#powerSub');
-    if (powerSub) {
-      powerSub.textContent = on
-        ? `Растянуто на ${monitor ? monitor.width + '×' + monitor.height : 'весь экран'}`
-        : 'Растяг ждёт бинда';
+    const power = $('powerBtn');
+    const stateText = $('powerState');
+    const sub = $('powerSub');
+    power.setAttribute('aria-pressed', String(!!GS.state.stretched));
+    stateText.textContent = GS.state.stretched ? 'Включено' : 'Выключено';
+    stateText.classList.toggle('is-on', !!GS.state.stretched);
+    sub.textContent = GS.state.stretched
+      ? helpers().methodLabel(GS.state.method)
+      : helpers().foregroundGame()
+        ? 'Игра в фокусе — жмите бинд'
+        : 'Жду бинда';
+
+    const caps = document.querySelector('#heroBind .bind-pill__caps');
+    if (caps) caps.innerHTML = GS.ui.keysHTML(settings.hotkey, 'sm');
+
+    const monitor = currentMonitor();
+    const fitting = helpers().fitting();
+    const base = helpers().baseFor(game);
+    const parsedBase = helpers().parseRes(base);
+    const w = parsedBase.w;
+    const hh = parsedBase.h;
+    const native = monitor ? { w: monitor.width, h: monitor.height } : { w: 1920, h: 1080 };
+    const scaleX = +(native.w / w).toFixed(2);
+    const scaleY = +(native.h / hh).toFixed(2);
+
+    $('statDisplay').textContent = monitor ? `${monitor.width}×${monitor.height}` : '—';
+    $('statDisplaySub').textContent = monitor ? monitor.name : 'монитор не найден';
+    const quality = QUALITY[settings.quality] || QUALITY.gpu;
+    $('statMode').textContent = quality.name;
+    $('statModeSub').textContent =
+      GS.state.stretched && GS.state.method ? helpers().methodShort(GS.state.method) : quality.sub;
+    $('statSharp').textContent = `×${scaleX}`;
+    $('statSharpSub').textContent =
+      scaleX >= 1 && Math.abs(scaleX - Math.round(scaleX)) < 0.01 && Math.abs(scaleY - Math.round(scaleY)) < 0.01
+        ? `кратно ${Math.round(scaleX)}`
+        : `×${scaleX} по ширине`;
+
+    const preview = $('preview');
+    preview.classList.toggle('is-on', !!GS.state.stretched);
+    $('previewTag').textContent = '4:3';
+    $('prevFrom').textContent = baseLabel(base);
+    $('prevTo').textContent = monitor ? `${monitor.width}×${monitor.height}` : '1920×1080';
+    $('prevRatio').textContent = `×${scaleX}`;
+    $('prevCaption').textContent = GS.state.stretched
+      ? `Растянуто без полос · ${helpers().methodLabel(GS.state.method)}`
+      : 'Растяг выключен — по бокам чёрные полосы';
+
+    $('fitText').innerHTML = fitting && fitting.available
+      ? `Подогнано под <b>${esc(fitting.nativeRes)}</b> · 4:3 → <b>${esc(fitting.baseRes.replace('x', '×'))}</b>`
+      : 'Подгонка недоступна: нет данных о дисплее';
+
+    $('stepGame').textContent = game ? game.name : 'Игра';
+    $('stepKey').textContent = GS.ui.labelFor(GS.ui.normalizeAccelerator(settings.hotkey)) || '—';
+    $('bindModeBadge').textContent = settings.foregroundOnly ? 'только в игре' : 'всегда активен';
+
+    if (!document.body.classList.contains('is-rendering')) {
+      GS.ui.flashNumber($('statSharp'));
     }
-
-    const preview = $('#preview');
-    if (preview) preview.classList.toggle('is-on', on);
-    const tag = $('#previewTag');
-    if (tag) tag.textContent = on ? '16:9' : '4:3';
-    const prevTo = $('#prevTo');
-    if (prevTo) prevTo.textContent = monitor ? `${monitor.width}×${monitor.height}` : '1920×1080';
-    const caption = $('#prevCaption');
-    if (caption) {
-      caption.textContent = on
-        ? 'Растянуто на весь экран — без полос и без мыла'
-        : 'Растяг выключен — по бокам чёрные полосы';
-    }
-
-    renderKeys($('#heroBind .bind-chip__keys'), s.hotkey);
-    const navHotkey = $('#navHotkey');
-    if (navHotkey) navHotkey.textContent = (s.hotkey || '—').replace('CommandOrControl', 'Ctrl');
-
-    const statDisplay = $('#statDisplay');
-    if (statDisplay) statDisplay.textContent = monitor ? monitor.name : 'Не найден';
-    const statDisplaySub = $('#statDisplaySub');
-    if (statDisplaySub) {
-      statDisplaySub.textContent = monitor ? `${monitor.width}×${monitor.height} · ${monitor.refresh} Гц` : 'подключите монитор';
-    }
-    const statMode = $('#statMode');
-    if (statMode) statMode.textContent = quality.name;
-    const statModeSub = $('#statModeSub');
-    if (statModeSub) statModeSub.textContent = quality.sub;
-    const statSharp = $('#statSharp');
-    if (statSharp) statSharp.textContent = scale ? '×' + (integerScale ? scale.toFixed(0) : scale.toFixed(2)) : '×1';
-    const statSharpSub = $('#statSharpSub');
-    if (statSharpSub) {
-      statSharpSub.textContent = s.quality === 'aspect' ? 'пропорции 4:3' : integerScale ? 'пиксель-в-пиксель' : 'одна интерполяция';
-    }
-
-    const stepKey = $('#stepKey');
-    if (stepKey) stepKey.textContent = (s.hotkey || '—').replace('CommandOrControl', 'Ctrl');
-    const bindMode = $('#bindModeBadge');
-    if (bindMode) bindMode.textContent = s.foregroundOnly ? 'только в игре' : 'работает всегда';
-
-    renderProcs();
   };
 
-  const renderProcs = () => {
-    const host = $('#procList');
+  const renderProcList = () => {
+    const host = $('procList');
     if (!host) return;
-    const running = GS.state.running || [];
-    const badge = $('#procBadge');
-    if (badge) badge.textContent = running.length ? `${running.length} в работе` : 'процессы';
-    host.innerHTML = '';
-    if (!running.length) {
-      host.appendChild(el('div', 'proc is-empty', 'Запущенных игр не видно — запустите игру и обновите'));
+    const apps = GS.state.runningApps || [];
+    if (!apps.length) {
+      host.innerHTML = '<div class="run-empty">Окон с играми не видно. Запустите игру — она появится здесь.</div>';
       return;
     }
-    running.slice(0, 4).forEach((proc) => {
-      const known = settings().games.some((g) => (g.exe || []).some((e) => e.toLowerCase() === String(proc.exe).toLowerCase()));
-      const row = el(
-        'button',
-        'proc',
-        `<span class="proc__dot"></span>
-         <span class="proc__name">${esc(proc.name || shortExe(proc.exe))}</span>
-         <span class="proc__exe">${esc(proc.exe || '')}</span>
-         <span class="proc__use">${known ? 'выбрать' : 'добавить'}</span>`
-      );
-      row.addEventListener('click', () => GS.actions.useProcess(proc));
-      host.appendChild(row);
-    });
+    host.innerHTML = apps
+      .map((app, index) => {
+        const known = app.known || app.id;
+        const selected = app.id && app.id === GS.state.settings.activeGameId;
+        const action = app.inList ? (selected ? 'выбрана' : 'выбрать') : 'добавить';
+        return `<button class="run-item" data-running-exe="${esc(app.exe)}" data-running-id="${esc(app.id || '')}" data-running-name="${esc(app.name)}" data-in-list="${app.inList ? '1' : '0'}" style="--i:${index}">
+          <span class="run-item__dot${known ? '' : ' is-unknown'}"></span>
+          <span class="run-item__name">${esc(app.name)}</span>
+          <span class="run-item__exe">${esc(app.exe || '')}</span>
+          <span class="run-item__action">${action}</span>
+        </button>`;
+      })
+      .join('');
   };
 
-  /* ─────────── Игры ─────────── */
-  const renderGames = () => {
-    const host = $('#gamesGrid');
-    if (!host) return;
-    const s = settings();
-    const query = ui.search.trim().toLowerCase();
-    const games = s.games.filter((game) => {
-      if (ui.filter === 'on' && !game.enabled) return false;
-      if (ui.filter === 'custom' && !game.custom) return false;
-      if (!query) return true;
-      return (
-        game.name.toLowerCase().includes(query) ||
-        (game.exe || []).some((e) => e.toLowerCase().includes(query))
-      );
-    });
+  const renderGamesPage = () => {
+    const settings = GS.state.settings;
+    const apps = GS.state.runningApps || [];
+    const running = $('runningList');
+    const badge = $('runningBadge');
+    if (badge) badge.textContent = apps.length ? `${apps.length} процессов` : 'пусто';
+    if (running) {
+      running.innerHTML = apps.length
+        ? apps
+            .map((app, index) => {
+              const known = app.known || app.id;
+              return `<button class="chip${known ? ' is-known' : ''}" data-running-exe="${esc(app.exe)}" data-running-id="${esc(app.id || '')}" data-running-name="${esc(app.name)}" data-in-list="${app.inList ? '1' : '0'}" style="--i:${index}">
+                <span class="chip__badge${known ? '' : ' chip__badge--orange'}">${esc((app.name || '?').slice(0, 2).toUpperCase())}</span>
+                ${esc(app.name)}
+                <span class="chip__src">${esc(app.exe || '')}</span>
+              </button>`;
+            })
+            .join('')
+        : '<span class="chips__empty">Ничего не запущено — откройте игру, список обновится сам.</span>';
+    }
 
-    host.innerHTML = '';
-    $('#gamesEmpty').hidden = games.length > 0;
-
-    games.forEach((game, i) => {
-      const selected = game.id === s.activeGameId;
-      const node = el('div', `game${selected ? ' is-selected' : ''}${game.enabled ? '' : ' is-off'}`, '');
-      node.style.setProperty('--i', i);
-      node.dataset.id = game.id;
-      node.innerHTML = `
-        <span class="game__badge" data-accent="${esc(game.accent || 'violet')}">${esc(game.letters || game.name.slice(0, 2).toUpperCase())}</span>
-        <span class="game__main">
-          <span class="game__name">${esc(game.name)}</span>
-          <span class="game__exe">${esc((game.exe || [])[0] || '—')}</span>
-        </span>
-        <span class="game__side">
-          <span class="game__hk${game.hotkey ? '' : ' game__hk--none'}">${esc((game.hotkey || s.hotkey || '—').replace('CommandOrControl', 'Ctrl'))}</span>
-          <span class="switch" role="switch" data-switch="${esc(game.id)}">
-            <input type="checkbox" ${game.enabled ? 'checked' : ''} tabindex="-1" />
-            <i></i>
-          </span>
-        </span>
-      `;
-      node.addEventListener('click', (event) => {
-        if (event.target.closest('[data-switch]')) return;
-        GS.actions.selectGame(game.id);
-      });
-      if (game.custom) {
-        const del = el('button', 'game__del', '×');
-        del.title = 'Удалить игру';
-        del.addEventListener('click', (event) => {
-          event.stopPropagation();
-          GS.actions.removeGame(game.id);
-        });
-        node.appendChild(del);
+    const detected = GS.state.detected;
+    const wrap = $('detectedWrap');
+    if (wrap) {
+      const found = (detected && detected.found) || [];
+      wrap.hidden = !found.length;
+      if (found.length) {
+        $('detectedBadge').textContent = `${found.length} игр`;
+        const have = new Set(settings.games.map((game) => game.id));
+        $('detectedList').innerHTML = found
+          .slice(0, 18)
+          .map((item, index) => {
+            const inList = have.has(item.id);
+            const letters = item.letters || (item.name || '?').slice(0, 2).toUpperCase();
+            return `<button class="chip${inList ? ' is-added' : ''}" data-detected-id="${esc(item.id)}" data-detected-name="${esc(item.name)}" data-detected-path="${esc(item.path || '')}" data-detected-exe="${esc((item.exe && item.exe[0]) || '')}" data-detected-base="${esc(item.base || '')}" data-in-list="${inList ? '1' : '0'}" style="--i:${index}">
+              <span class="chip__badge${item.accent === 'orange' ? ' chip__badge--orange' : ''}">${esc(letters)}</span>
+              ${esc(item.name)}
+              <span class="chip__src">${esc(item.source || '')}</span>
+            </button>`;
+          })
+          .join('');
+        const stats = detected.stats || {};
+        $('detectedHint').textContent = `Steam: ${stats.steam || 0} · Epic: ${stats.epic || 0} · установленные: ${stats.registry || 0}. Нажмите на игру, чтобы добавить её в список.`;
       }
-      const sw = node.querySelector('[data-switch] input');
-      sw.addEventListener('change', (event) => {
-        event.stopPropagation();
-        GS.actions.toggleGame(game.id, sw.checked);
-      });
-      host.appendChild(node);
-    });
+    }
+
+    const grid = $('gamesGrid');
+    const empty = $('gamesEmpty');
+    if (!grid || !empty) return;
+    const query = GS.state.query || '';
+    const filter = GS.state.filter || 'all';
+    const list = settings.games
+      .filter((game) => {
+        if (filter === 'on' && !game.enabled) return false;
+        if (filter === 'custom' && !game.custom) return false;
+        if (!query) return true;
+        const haystack = `${game.name} ${(game.exe || []).join(' ')}`.toLowerCase();
+        return haystack.includes(query);
+      })
+      .sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name, 'ru'));
+
+    grid.innerHTML = list
+      .map((game, index) => {
+        const hk = game.hotkey || settings.hotkey;
+        return `<div class="game${game.id === settings.activeGameId ? ' is-selected' : ''}${game.enabled ? '' : ' is-off'}" role="button" tabindex="0" data-game="${esc(game.id)}" style="--i:${index}">
+          <span class="game__badge" data-accent="${esc(game.accent || 'violet')}">${esc(game.letters || '?')}</span>
+          <div class="game__main">
+            <span class="game__name">${esc(game.name)}</span>
+            <span class="game__exe">${esc((game.exe && game.exe[0]) || '—')}</span>
+          </div>
+          <div class="game__side">
+            <span class="game__hk">${esc(GS.ui.keysHTML(hk, 'sm').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())}</span>
+            <label class="switch">
+              <input type="checkbox" data-game-toggle="${esc(game.id)}" ${game.enabled ? 'checked' : ''} />
+              <i></i>
+            </label>
+          </div>
+          ${game.custom ? `<button class="game__del" data-game-del="${esc(game.id)}" title="Убрать из списка">×</button>` : ''}
+        </div>`;
+      })
+      .join('');
+
+    const hide = list.length === 0;
+    grid.hidden = hide;
+    empty.hidden = !hide;
   };
 
-  /* ─────────── Бинды ─────────── */
   const renderBinds = () => {
-    const s = settings();
-    renderKeys($('#mainKeys'), ui.recording ? '…' : s.hotkey);
-    const mainKeys = $('#mainKeys');
-    if (mainKeys) mainKeys.classList.toggle('is-live', !!ui.recording);
-
-    const host = $('#bindList');
-    if (!host) return;
-    host.innerHTML = '';
-    s.games
-      .filter((game) => game.enabled)
-      .slice(0, 7)
-      .forEach((game) => {
-        const row = el('div', 'bind-row', '');
-        row.dataset.id = game.id;
-        row.innerHTML = `
-          <span class="game__badge" data-accent="${esc(game.accent || 'violet')}" style="width:26px;height:26px;border-radius:8px;font-size:9.5px">${esc(game.letters || '?')}</span>
-          <span class="bind-row__name">${esc(game.name)}</span>
-          <span class="bind-row__hk">${game.hotkey ? '<span class="keycap keycap--small">' + esc(game.hotkey.replace('CommandOrControl', 'Ctrl')) + '</span>' : '<span class="keycap keycap--small" style="opacity:.45">главный</span>'}</span>
-          <span class="bind-row__set">записать</span>
-        `;
-        row.addEventListener('click', () => GS.actions.recordGameBind(game.id));
-        host.appendChild(row);
-      });
-
-    const badge = $('#bindModeBadge');
-    if (badge) badge.textContent = s.foregroundOnly ? 'только в игре' : 'всегда';
-    const hint = $('#mainBindHint');
+    const settings = GS.state.settings;
+    const main = $('mainKeys');
+    if (main) main.innerHTML = GS.ui.keysHTML(settings.hotkey);
+    const hint = $('mainBindHint');
     if (hint) {
-      hint.textContent = ui.recording
-        ? 'Слушаю клавиатуру… Esc — отмена'
-        : 'Нажмите «Записать», затем нужную комбинацию';
+      hint.textContent = GS.state.recording
+        ? 'Слушаю клавиатуру — нажмите комбинацию'
+        : `Сейчас: ${GS.ui.labelFor(GS.ui.normalizeAccelerator(settings.hotkey))}. Запись — кнопка слева.`;
     }
-    const recBtn = $('#btnRecordBind');
-    if (recBtn) recBtn.classList.toggle('is-recording', !!ui.recording);
-  };
-
-  /* ─────────── Качество ─────────── */
-  const renderQuality = () => {
-    const s = settings();
-    $$('#qualityCards .qcard').forEach((card) => {
-      card.classList.toggle('is-active', card.dataset.quality === s.quality);
-    });
-    const game = GS.helpers.activeGame();
-    const monitor = GS.helpers.monitorById(s.displayId);
-    const base = (game && game.base) || s.baseRes;
-    const axes = GS.helpers.scaleAxes(monitor, base);
-    const integer = axes.integer;
-    const suggest = GS.helpers.integerSuggestions(monitor);
-
-    const badge = $('#pixelBadge');
-    if (badge) badge.textContent = integer ? '×' + axes.k.toFixed(0) : '×' + axes.k.toFixed(2);
-
-    const note = $('#pixelNote');
-    if (note) {
-      note.classList.toggle('is-good', integer);
-      note.innerHTML = integer
-        ? `Кратность <b>×${axes.k.toFixed(0)}</b> по обеим осям — целая. Пиксель игры становится ровным блоком ${axes.k.toFixed(0)}×${axes.k.toFixed(0)}, интерполяции нет вообще.`
-        : `Кратность <b>×${axes.kx.toFixed(2)}</b> по ширине и <b>×${axes.ky.toFixed(2)}</b> по высоте — дробная, поэтому одна интерполяция неизбежна (её делает GPU, а не композитор Windows: без двойного размытия).${
-            suggest.length
-              ? ` Идеальная чёткость на этом экране — <b>${suggest[0].w}×${suggest[0].h}</b> (×${suggest[0].k})${
-                  suggest[1] ? ` или <b>${suggest[1].w}×${suggest[1].h}</b> (×${suggest[1].k})` : ''
-                }: поставьте такое разрешение в настройках игры.`
-              : ''
-          }`;
-    }
-
-    const baseSelect = $('#baseRes');
-    if (baseSelect && document.activeElement !== baseSelect) baseSelect.value = base;
-
-    const status = $('#qualityStatus');
-    if (status) {
-      const mine = GS.state.monitors.find((m) => m.primary) || GS.state.monitors[0];
-      const scaling = mine ? mine.scaling : 'aspectratio';
-      const scalingName =
-        { stretch: 'растянуть', aspectratio: 'сохранять пропорции', centered: 'по центру', identity: 'без масштабирования' }[scaling] ||
-        scaling;
-      const modeName = (QUALITY[s.quality] || QUALITY.gpu).name;
-      status.innerHTML = `<span class="dot"></span><span>Сейчас на дисплее: <b>${esc(scalingName)}</b> · режим grtvSprain: <b>${esc(modeName)}</b></span>`;
-    }
-  };
-
-  /* ─────────── Настройки ─────────── */
-  const renderSettings = () => {
-    const s = settings();
-    $$('[data-setting]').forEach((node) => {
-      const key = node.dataset.setting;
-      const input = node.querySelector('input');
-      if (input) input.checked = !!s[key];
-    });
-    $$('#themePicker .theme').forEach((node) => {
-      node.classList.toggle('is-active', node.dataset.theme === s.theme);
-    });
-
-    const select = $('#displaySelect');
-    if (select) {
-      select.innerHTML = '';
-      const auto = el('option', '', 'Авто (основной)');
-      auto.value = 'auto';
-      select.appendChild(auto);
-      (GS.state.monitors || []).forEach((monitor) => {
-        const opt = el('option', '', `${monitor.name} — ${monitor.width}×${monitor.height}`);
-        opt.value = monitor.id;
-        select.appendChild(opt);
-      });
-      select.value = s.displayId || 'auto';
-    }
-
-    const host = $('#monitorList');
-    if (host) {
-      host.innerHTML = '';
-      (GS.state.monitors || []).forEach((monitor) => {
-        const scaling = monitor.scaling || 'aspectratio';
-        const label =
-          { stretch: 'растянуть', aspectratio: 'пропорции', centered: 'по центру', identity: 'оригинал' }[scaling] || scaling;
-        host.appendChild(
-          el(
-            'div',
-            'monitor',
-            `<span class="monitor__name">${esc(monitor.name)}${monitor.primary ? ' · основной' : ''}</span>
-             <span class="monitor__scaling" data-v="${esc(scaling)}">${esc(label)}</span>
-             <span class="monitor__res">${monitor.width}×${monitor.height}@${monitor.refresh}</span>`
+    const list = $('bindList');
+    if (!list) return;
+    const games = helpers().enabledGames();
+    list.innerHTML = games.length
+      ? games
+          .map(
+            (game) => `<div class="bind-row">
+              <span class="bind-row__name">${esc(game.name)}</span>
+              <span class="keycaps">${GS.ui.keysHTML(game.hotkey || settings.hotkey, 'sm')}</span>
+              <button class="bind-row__set" data-bind-game="${esc(game.id)}">${game.hotkey ? 'изменить' : 'свой бинд'}</button>
+            </div>`
           )
-        );
-      });
-      if (!(GS.state.monitors || []).length) {
-        host.appendChild(el('div', 'monitor', '<span class="monitor__name">Дисплеи не найдены</span>'));
-      }
+          .join('')
+      : '<div class="run-empty">Включите игры на странице «Игры», чтобы задать им бинды.</div>';
+  };
+
+  const renderQuality = () => {
+    const settings = GS.state.settings;
+    const game = helpers().activeGame();
+    const fitting = helpers().fitting();
+    const monitor = currentMonitor();
+    const base = helpers().baseFor(game);
+    const parsedBase = helpers().parseRes(base);
+    const w = parsedBase.w;
+    const hh = parsedBase.h;
+    const native = monitor ? { w: monitor.width, h: monitor.height } : { w: 1920, h: 1080 };
+    const kx = native.w / w;
+
+    document.querySelectorAll('#qualityCards .qcard').forEach((card) => {
+      card.classList.toggle('is-active', card.dataset.quality === settings.quality);
+    });
+
+    $('fitNative').textContent = fitting && fitting.available ? `${monitor.width} × ${monitor.height}` : '—';
+    $('fitAspect').textContent = fitting && fitting.available ? `${fitting.aspect} → 4:3` : '—';
+    $('fitPanel').textContent = fitting && fitting.available ? (fitting.panel ? 'встроенная, макс. 4:3' : 'внешний монитор') : '—';
+    $('fitBase').textContent = `${w} × ${hh}`;
+    $('fitNote').textContent = fitting && fitting.note ? fitting.note : 'Запустите «Проверить режимы», чтобы узнать, что поддерживает панель.';
+    $('fitTag').textContent = fitting && fitting.integer ? 'кратно' : 'авто';
+
+    const method = GS.state.method;
+    $('methodTag').textContent = method ? helpers().methodLabel(method) : 'не применено';
+    const apply = GS.state.lastApply;
+    const rows = [];
+    rows.push(['Метод', method ? helpers().methodLabel(method) : 'ожидание']);
+    rows.push(['GPU-скейлер', apply && String(apply.detail || '').includes('gpu=ok') ? 'принят' : method === 'gpu' || method === 'gpu-temp' ? 'принят' : 'нет']);
+    rows.push(['Панельный режим', method === 'panel' || method === 'panel-default' ? 'принят' : 'резерв']);
+    rows.push(['Смена разрешения', method === 'mode' ? 'принята' : 'резерв']);
+    if (apply) rows.push(['Последний ответ', `код ${apply.code || 0}${apply.ok ? ' · ok' : ' · отказ'}`]);
+    rows.push(['Дисплеев', String((GS.state.monitors || []).length)]);
+    $('diagBox').innerHTML = rows
+      .map(
+        ([key, value]) => `<div class="diag__row"><span>${esc(key)}</span><b class="${/принят|принята|ok|ожидание/.test(String(value)) ? 'diag__ok' : ''}">${esc(value)}</b></div>`
+      )
+      .join('');
+
+    const integer = Math.abs(kx - Math.round(kx)) < 0.002 && kx >= 1;
+    const note = $('pixelNote');
+    note.classList.toggle('is-good', integer || settings.quality === 'pixel');
+    note.innerHTML = integer
+      ? `Ваш экран даёт целую кратность <b>×${Math.round(kx)}</b> для ${w}×${hh}. Пиксель станет ровным блоком ${Math.round(kx)}×${Math.round(native.h / hh)} — мыла не будет совсем.`
+      : `Кратность <b>×${kx.toFixed(2)}</b> — не целая. Для полного отсутствия мыла выберите разрешение вида 960×540 или 640×480.`;
+
+    const select = $('baseRes');
+    if (select) {
+      if (select.value !== base) select.value = base;
+      if (!select.value) select.value = '1280x960';
+    }
+    $('pixelBadge').textContent = `×${kx.toFixed(2).replace('.00', '')}`;
+  };
+
+  const renderSettings = () => {
+    const settings = GS.state.settings;
+    document.querySelectorAll('[data-setting]').forEach((input) => {
+      const key = input.dataset.setting;
+      if (key in settings) input.checked = !!settings[key];
+    });
+    document.querySelectorAll('#themePicker .theme').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.theme === settings.theme);
+    });
+
+    const select = $('displaySelect');
+    const monitors = GS.state.monitors || [];
+    if (select) {
+      const options = ['<option value="auto">Автоматически (основной)</option>']
+        .concat(
+          monitors.map(
+            (monitor, index) =>
+              `<option value="${esc(monitor.id)}">${esc(monitor.name || `Дисплей ${index + 1}`)} · ${monitor.width}×${monitor.height}</option>`
+          )
+        )
+        .join('');
+      if (select.innerHTML !== options) select.innerHTML = options;
+      select.value = settings.displayId || 'auto';
     }
 
-    const dataPath = $('#dataPath');
-    if (dataPath && GS.state.info && GS.state.info.dataPath) dataPath.textContent = GS.state.info.dataPath;
+    const list = $('monitorList');
+    if (list) {
+      list.innerHTML = monitors.length
+        ? monitors
+            .map(
+              (monitor) => `<div class="monitor">
+                <span class="monitor__name">${esc(monitor.name || 'Дисплей')}${monitor.primary ? ' · основной' : ''}</span>
+                <span class="monitor__scaling" data-v="${esc(monitor.scaling || '')}">${esc(
+                  { stretch: 'растянуть', aspectratio: 'с полосами', identity: '1:1', centered: 'центр' }[monitor.scaling] || monitor.scaling || '—'
+                )}</span>
+                <span class="monitor__res">${monitor.width}×${monitor.height}</span>
+              </div>`
+            )
+            .join('')
+        : '<div class="run-empty">Мониторы ещё не прочитаны.</div>';
+    }
+
+    const path = $('dataPath');
+    if (path) path.textContent = (GS.state.info && GS.state.info.dataPath) || '%APPDATA%\\grtvSprain';
   };
 
-  /* ─────────── О программе ─────────── */
   const renderAbout = () => {
-    const s = settings();
     const info = GS.state.info || {};
-    const ver = GS.state.version || '1.0.0';
-    const map = [
-      ['#verText', ver],
-      ['#aboutVer', ver],
-      ['#factElectron', info.electron || '—'],
-      ['#factOs', info.osVersion || (GS.state.platform === 'win32' ? 'Windows' : GS.state.platform)],
-      ['#themeName', s.theme]
-    ];
-    map.forEach(([sel, value]) => {
-      const node = $(sel);
-      if (node) node.textContent = value;
-    });
+    $('aboutVer').textContent = info.version || GS.state.version || '1.1.0';
+    $('factElectron').textContent = String(info.electron || (GS.api.versions && GS.api.versions.electron) || '—').replace(' (preview)', '');
+    $('factOs').textContent = info.osVersion || (GS.api.platform === 'win32' ? 'Windows' : GS.api.platform);
   };
 
-  const renderAll = () => {
-    GS.state.settings = Object.assign({}, GS.defaults, GS.state.settings || {});
-    renderEngine();
+  const render = () => {
+    renderTitle();
+    renderNav();
     renderHero();
-    renderGames();
+    renderProcList();
+    renderGamesPage();
     renderBinds();
     renderQuality();
     renderSettings();
     renderAbout();
   };
 
-  /* ─────────── Навигация ─────────── */
-  const setPage = (page) => {
-    $$('.page').forEach((node) => node.classList.toggle('is-active', node.dataset.page === page));
-    $$('.nav-item').forEach((node) => node.classList.toggle('is-active', node.dataset.page === page));
-    moveGlider();
-    const content = $('#content');
-    if (content) content.scrollTop = 0;
+  GS.views = {
+    render,
+    renderTitle,
+    renderNav,
+    renderHero,
+    renderProcList,
+    renderGamesPage,
+    renderBinds,
+    renderQuality,
+    renderSettings,
+    renderAbout
   };
-
-  const moveGlider = () => {
-    const active = $('.nav-item.is-active');
-    const glider = $('#navGlider');
-    if (!active || !glider) return;
-    const parent = active.parentElement.getBoundingClientRect();
-    const rect = active.getBoundingClientRect();
-    glider.style.setProperty('--glider-y', `${rect.top - parent.top}px`);
-    glider.style.height = `${rect.height}px`;
-  };
-
-  /* ─────────── Обработчики внутри страниц ─────────── */
-  const init = () => {
-    $$('.nav-item').forEach((node) => node.addEventListener('click', () => setPage(node.dataset.page)));
-
-    const search = $('#gameSearch');
-    if (search) {
-      search.addEventListener('input', () => {
-        ui.search = search.value;
-        renderGames();
-      });
-    }
-    $$('#gameFilter button').forEach((node) => {
-      node.addEventListener('click', () => {
-        ui.filter = node.dataset.v;
-        $$('#gameFilter button').forEach((b) => b.classList.toggle('is-active', b === node));
-        renderGames();
-      });
-    });
-
-    $$('#qualityCards .qcard').forEach((card) => {
-      card.addEventListener('click', () => GS.actions.setQuality(card.dataset.quality));
-    });
-
-    $$('#themePicker .theme').forEach((node) => {
-      node.addEventListener('click', () => GS.actions.setTheme(node.dataset.theme));
-    });
-
-    $$('[data-setting]').forEach((node) => {
-      const input = node.querySelector('input');
-      if (!input) return;
-      input.addEventListener('change', () => GS.actions.setSetting(node.dataset.setting, input.checked));
-    });
-
-    const baseRes = $('#baseRes');
-    if (baseRes) baseRes.addEventListener('change', () => GS.actions.setBaseRes(baseRes.value));
-
-    const displaySelect = $('#displaySelect');
-    if (displaySelect) displaySelect.addEventListener('change', () => GS.actions.setDisplay(displaySelect.value));
-
-    window.addEventListener('resize', () => moveGlider());
-    setPage('stretch');
-    moveGlider();
-  };
-
-  GS.views = { init, renderAll, renderHero, renderEngine, renderGames, renderBinds, renderQuality, renderSettings, renderAbout, setPage, moveGlider, ui };
 })();

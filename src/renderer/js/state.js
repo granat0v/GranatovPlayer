@@ -1,4 +1,4 @@
-/* Справочники: встроенный каталог игр и значения по умолчанию. */
+/* Состояние интерфейса, значения по умолчанию и справочные расчёты. */
 (function () {
   const GS = (window.GS = window.GS || {});
 
@@ -6,10 +6,13 @@
   if (!GS.catalog) GS.catalog = [];
   const catalog = GS.catalog;
 
+  const ENABLED_BY_DEFAULT = ['cs2', 'valorant', 'dota2', 'robrun', 'apex', 'pubg', 'fortnite'];
+
   GS.defaults = {
     version: 1,
     theme: 'nebula',
     animations: true,
+    sidebarCollapsed: false,
     hotkey: 'F8',
     foregroundOnly: true,
     autoOnFocus: false,
@@ -17,6 +20,7 @@
     overlayToast: true,
     quality: 'gpu',
     baseRes: '1280x960',
+    baseMode: 'auto',
     switchMode: false,
     modeOnToggle: true,
     displayId: 'auto',
@@ -24,15 +28,15 @@
     trayOnClose: true,
     restoreOnExit: true,
     activeGameId: 'cs2',
-    games: GS.catalog.map((g) => ({
-      id: g.id,
-      name: g.name,
-      exe: g.exe,
-      letters: g.letters,
-      accent: g.accent,
-      base: g.base,
+    games: catalog.map((game) => ({
+      id: game.id,
+      name: game.name,
+      exe: game.exe.slice(),
+      letters: game.letters,
+      accent: game.accent,
+      base: game.base,
       custom: false,
-      enabled: ['cs2', 'valorant', 'dota2', 'apex', 'pubg', 'fortnite'].includes(g.id),
+      enabled: ENABLED_BY_DEFAULT.includes(game.id),
       hotkey: null
     }))
   };
@@ -40,53 +44,48 @@
   GS.state = {
     settings: GS.defaults,
     monitors: [],
-    monitor: null,
     stretched: false,
+    method: null,
+    lastApply: null,
+    fitting: null,
     foreground: { process: null, title: null },
-    running: [],
-    version: '1.0.0',
+    runningApps: [],
+    detected: null,
+    version: '1.1.0',
     platform: 'win32',
-    engine: 'unknown',
+    info: null,
     lastError: null
   };
 
   GS.helpers = {
     game(id) {
-      return GS.state.settings.games.find((g) => g.id === id) || null;
+      return GS.state.settings.games.find((game) => game.id === id) || null;
     },
     activeGame() {
       return GS.helpers.game(GS.state.settings.activeGameId);
     },
     enabledGames() {
-      return GS.state.settings.games.filter((g) => g.enabled);
+      return GS.state.settings.games.filter((game) => game.enabled);
     },
-    /** Игра, чей процесс сейчас в фокусе (по exe). */
     foregroundGame() {
-      const proc = (GS.state.foreground?.process || '').toLowerCase();
-      if (!proc) return null;
-      return GS.state.settings.games.find((g) => (g.exe || []).some((e) => e.toLowerCase() === proc)) || null;
+      const process = (GS.state.foreground?.process || '').toLowerCase();
+      if (!process) return null;
+      return GS.state.settings.games.find((game) => (game.exe || []).some((exe) => exe.toLowerCase() === process)) || null;
     },
     monitorById(id) {
-      if (!id || id === 'auto') return GS.state.monitors.find((m) => m.primary) || GS.state.monitors[0] || null;
-      return GS.state.monitors.find((m) => m.id === id) || null;
-    },
-    /** Кратность масштабирования: сколько пикселей экрана на пиксель игры. */
-    pixelScale(monitor, baseRes) {
-      if (!monitor) return 1;
-      const [bw, bh] = String(baseRes || '1280x960').split('x').map(Number);
-      if (!bw || !bh) return 1;
-      return Math.min(monitor.width / bw, monitor.height / bh);
+      if (!id || id === 'auto') return GS.state.monitors.find((monitor) => monitor.primary) || GS.state.monitors[0] || null;
+      return GS.state.monitors.find((monitor) => monitor.id === id) || null;
     },
     parseRes(res) {
-      const [w, h] = String(res).split('x').map(Number);
-      return { w, h };
+      const [w, h] = String(res || '').split('x').map(Number);
+      return { w: w || 1280, h: h || 960 };
     },
     /** Кратность по осям: во сколько раз экран больше картинки игры. */
     scaleAxes(monitor, baseRes) {
       if (!monitor) return { kx: 1, ky: 1, k: 1, integer: true };
       const { w, h } = GS.helpers.parseRes(baseRes);
-      const kx = monitor.width / (w || 1);
-      const ky = monitor.height / (h || 1);
+      const kx = (monitor.width || 1920) / (w || 1);
+      const ky = (monitor.height || 1080) / (h || 1);
       const near = (v) => Math.abs(v - Math.round(v)) < 0.002;
       return { kx, ky, k: Math.min(kx, ky), integer: near(kx) && near(ky) && kx >= 1 };
     },
@@ -94,12 +93,69 @@
     integerSuggestions(monitor) {
       if (!monitor) return [];
       const out = [];
-      for (const k of [2, 3, 4]) {
-        const w = monitor.width / k;
-        const h = monitor.height / k;
+      [2, 3, 4].forEach((k) => {
+        const w = (monitor.width || 1920) / k;
+        const h = (monitor.height || 1080) / k;
         if (Number.isInteger(w) && Number.isInteger(h)) out.push({ w, h, k });
-      }
+      });
       return out.slice(0, 2);
+    },
+    /** Разрешение картинки: ручной выбор важнее автоподгонки. */
+    baseFor(game) {
+      const settings = GS.state.settings;
+      if (settings.baseMode === 'manual') return settings.baseRes;
+      const fitting = GS.helpers.fitting();
+      if (fitting && fitting.available) return fitting.baseRes;
+      return (game && game.base) || settings.baseRes;
+    },
+    fitting() {
+      if (GS.state.fitting && GS.state.fitting.available !== false) return GS.state.fitting;
+      const monitor = GS.helpers.monitorById(GS.state.settings.displayId);
+      if (!monitor) return null;
+      const aspect = (() => {
+        const ratio = monitor.width / monitor.height;
+        const known = [
+          [16 / 9, '16:9'],
+          [16 / 10, '16:10'],
+          [21 / 9, '21:9'],
+          [4 / 3, '4:3']
+        ];
+        const hit = known.find(([value]) => Math.abs(ratio - value) < 0.02);
+        return hit ? hit[1] : `${monitor.width}:${monitor.height}`;
+      })();
+      return {
+        available: true,
+        monitorName: monitor.name,
+        panel: !!monitor.internalPanel,
+        aspect,
+        nativeRes: `${monitor.width}×${monitor.height}`,
+        baseRes: GS.state.settings.baseRes,
+        note: ''
+      };
+    },
+    methodShort(method) {
+      return (
+        {
+          gpu: 'GPU-скейлер',
+          'gpu-temp': 'GPU без базы',
+          panel: 'панель',
+          'panel-default': 'панель',
+          mode: 'режим 4:3',
+          none: '—'
+        }[method] || '—'
+      );
+    },
+    methodLabel(method) {
+      return (
+        {
+          gpu: 'GPU-скейлер видеокарты',
+          'gpu-temp': 'GPU-скейлер (без записи в базу)',
+          panel: 'фиксированный вывод панели',
+          'panel-default': 'фиксированный вывод панели',
+          mode: 'смена разрешения с растягом',
+          none: 'не применено'
+        }[method] || '—'
+      );
     }
   };
 })();

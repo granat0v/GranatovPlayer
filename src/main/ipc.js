@@ -29,6 +29,8 @@ function registerIpc({ actions, engine, store, log, getWindow }) {
   handle('games:add', (game) => actions.addGame(game));
   handle('games:remove', (id) => actions.removeGame(id));
   handle('games:running', () => actions.runningGames());
+  handle('games:running-apps', (payload) => actions.runningApps({ force: !!(payload && payload.fresh) }));
+  handle('games:detect', () => actions.detectGames({ force: true }));
   handle('games:pick-exe', () => actions.pickExe());
 
   handle('stretch:set', async (on) => {
@@ -43,6 +45,10 @@ function registerIpc({ actions, engine, store, log, getWindow }) {
   handle('stretch:toggle', async () => {
     const result = await actions.toggleStretch({ reason: 'manual' });
     return { ok: result.ok !== false, stretched: engine.stretched, monitors: engine.monitors, error: result.error || null };
+  });
+  handle('stretch:preview', async () => {
+    const result = await actions.previewStretch();
+    return { ok: result.ok !== false, stretched: engine.stretched, monitors: engine.monitors, method: result.method || null, error: result.error || null };
   });
   handle('stretch:reset', async () => {
     const result = await actions.resetStretch();

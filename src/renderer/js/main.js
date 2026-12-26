@@ -1,412 +1,686 @@
-/* Точка входа интерфейса: связывает движок, состояние и страницы. */
+/* Запуск интерфейса: подписки, навигация, биндинги, темы. */
 (function () {
   const GS = (window.GS = window.GS || {});
-  const { $, $$, esc, toast, renderKeys, sleep } = GS.ui;
+  const $ = (id) => document.getElementById(id);
+  const api = GS.api;
 
-  const views = GS.views;
+  const PAGES = ['stretch', 'games', 'binds', 'quality', 'settings', 'about'];
+  let booted = false;
 
-  const mergeState = (snapshot) => {
-    if (!snapshot) return;
-    if (snapshot.settings) GS.state.settings = Object.assign({}, GS.defaults, snapshot.settings);
-    if (snapshot.monitors) GS.state.monitors = snapshot.monitors;
-    if (Array.isArray(snapshot.running)) GS.state.running = snapshot.running;
-    if (snapshot.foreground) GS.state.foreground = snapshot.foreground;
-    if (typeof snapshot.stretched === 'boolean') GS.state.stretched = snapshot.stretched;
-    if (snapshot.version) GS.state.version = snapshot.version;
-    if (snapshot.platform) GS.state.platform = snapshot.platform;
-    if (snapshot.info) GS.state.info = snapshot.info;
-    GS.state.lastError = snapshot.lastError || null;
+  const applySnapshot = (snap) => {
+    if (!snap) return;
+    const local = {
+      query: GS.state.query,
+      filter: GS.state.filter,
+      detected: GS.state.detected,
+      recording: GS.state.recording,
+      busy: GS.state.busy
+    };
+    Object.assign(GS.state, snap, local);
+    GS.state.settings = Object.assign({}, GS.defaults, snap.settings || {});
+    if (snap.monitors) GS.state.monitors = snap.monitors;
+    if (snap.runningApps) GS.state.runningApps = snap.runningApps;
+    if (!GS.state.detected) GS.state.detected = null;
   };
 
-  const applyTheme = () => {
-    const s = GS.state.settings;
-    document.documentElement.dataset.theme = s.theme || 'nebula';
-    document.body.classList.toggle('no-motion', s.animations === false);
+  const refresh = () => GS.views.render();
+
+  const applyMotion = () => {
+    document.body.classList.toggle('no-motion', !GS.state.settings.animations);
   };
 
-  const repaint = (snapshot) => {
-    if (snapshot) mergeState(snapshot);
-    applyTheme();
-    views.renderAll();
+  const applyCollapsed = () => {
+    document.body.classList.toggle('nav-collapsed', !!GS.state.settings.sidebarCollapsed);
+    requestAnimationFrame(() => {
+      const active = document.querySelector('.nav-item.is-active');
+      if (active) GS.ui.moveGlider(active);
+    });
+  };
+
+  const applyTheme = (theme) => {
+    document.documentElement.dataset.theme = theme;
+    GS.state.settings.theme = theme;
+    document.body.classList.add('theme-switching');
+    clearTimeout(applyTheme.timer);
+    applyTheme.timer = setTimeout(() => document.body.classList.remove('theme-switching'), 480);
+    document.querySelectorAll('#themePicker .theme').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.theme === theme);
+    });
+  };
+
+  /* ─────────── Страницы ─────────── */
+  const setPage = (name, silent) => {
+    if (!PAGES.includes(name)) name = 'stretch';
+    const current = document.body.dataset.page || 'stretch';
+    const back = PAGES.indexOf(name) < PAGES.indexOf(current);
+    document.querySelectorAll('.page').forEach((section) => {
+      const isCurrent = section.dataset.page === name;
+      section.classList.toggle('is-active', isCurrent);
+      section.classList.toggle('is-back', isCurrent && back);
+    });
+    document.body.dataset.page = name;
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      const isCurrent = btn.dataset.page === name;
+      btn.classList.toggle('is-active', isCurrent);
+      if (isCurrent) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
+    const active = document.querySelector('.nav-item.is-active');
+    if (active) GS.ui.moveGlider(active);
+    $('content').scrollTop = 0;
+    if (!silent) history.replaceState(null, '', `?page=${name}`);
+
+    if (name === 'games') refreshRunning();
+    if (name === 'about') refreshInfo();
+  };
+
+  const refreshInfo = async () => {
+    try {
+      const info = await api.info();
+      if (info && info.version) {
+        GS.state.info = info;
+        GS.views.renderAbout();
+      }
+    } catch {
+      /* оффлайн — не критично */
+    }
+  };
+
+  /* ─────────── Данные ─────────── */
+  const refreshRunning = async (quiet) => {
+    try {
+      const apps = await api.runningApps(!quiet);
+      GS.state.runningApps = Array.isArray(apps) ? apps : [];
+      GS.views.renderProcList();
+      GS.views.renderGamesPage();
+      if (!quiet) GS.ui.toast(`Запущено окон: ${GS.state.runningApps.length}`, 'info');
+    } catch (error) {
+      if (!quiet) GS.ui.toast(`Не удалось прочитать процессы: ${error.message}`, 'warn');
+    }
+  };
+
+  const detectGames = async () => {
+    const btn = $('btnDetect');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Ищу…';
+    }
+    try {
+      const result = await api.detectGames();
+      GS.state.detected = result || { found: [], stats: {} };
+      GS.views.renderGamesPage();
+      const found = (GS.state.detected.found || []).length;
+      GS.ui.toast(found ? `Нашёл ${found} игр — нажмите на чип, чтобы добавить` : 'Игры не найдены: проверьте папки Steam/Epic', found ? 'ok' : 'warn');
+    } catch (error) {
+      GS.ui.toast(`Поиск не удался: ${error.message}`, 'err');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Найти игры';
+      }
+    }
+  };
+
+  /* Фоновый автопоиск: игры находятся сами, без нажатия «Найти игры». */
+  const autoDetect = async () => {
+    try {
+      const result = await api.detectGames();
+      if (result && Array.isArray(result.found) && result.found.length) {
+        GS.state.detected = result;
+        GS.views.renderGamesPage();
+      }
+    } catch {
+      /* нет доступа к реестру — не беда, есть ручное добавление */
+    }
+  };
+
+  const addFromExe = async ({ exe, name, path, id, base }) => {
+    const game = {
+      id: id || 'custom-' + String(exe || name).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      name: name || String(exe || '').replace(/\.exe$/i, ''),
+      exe: [exe],
+      path: path || null,
+      letters: (name || exe || '?').slice(0, 2).toUpperCase(),
+      accent: 'orange',
+      base: base || null,
+      custom: true,
+      enabled: true,
+      hotkey: null
+    };
+    try {
+      const snap = await api.addGame(game);
+      applySnapshot(snap);
+      refresh();
+      GS.ui.toast(`«${game.name}» в списке игр`, 'ok');
+    } catch (error) {
+      GS.ui.toast(`Не удалось добавить: ${error.message}`, 'err');
+    }
+  };
+
+  const selectGame = async (id) => {
+    try {
+      const snap = await api.selectGame(id);
+      applySnapshot(snap);
+      refresh();
+      const game = GS.helpers.game(id);
+      if (game) GS.ui.toast(`Активная игра: ${game.name}`, 'ok');
+    } catch (error) {
+      GS.ui.toast(`Не удалось выбрать игру: ${error.message}`, 'err');
+    }
+  };
+
+  const toggleGame = async (id, enabled) => {
+    const games = GS.state.settings.games.map((game) => (game.id === id ? Object.assign({}, game, { enabled }) : game));
+    try {
+      const snap = await api.patch({ games });
+      applySnapshot(snap);
+      refresh();
+    } catch (error) {
+      GS.ui.toast(`Не удалось сохранить: ${error.message}`, 'err');
+    }
+  };
+
+  const removeGame = async (id) => {
+    try {
+      const snap = await api.removeGame(id);
+      applySnapshot(snap);
+      refresh();
+      GS.ui.toast('Игра убрана из списка', 'info');
+    } catch (error) {
+      GS.ui.toast(`Не удалось убрать: ${error.message}`, 'err');
+    }
+  };
+
+  const patch = async (payload) => {
+    try {
+      const snap = await api.patch(payload);
+      applySnapshot(snap);
+      applyMotion();
+      applyCollapsed();
+      refresh();
+    } catch (error) {
+      GS.ui.toast(`Настройка не сохранилась: ${error.message}`, 'err');
+    }
+  };
+
+  /* ─────────── Растяг ─────────── */
+  const toggleStretch = async () => {
+    if (GS.state.busy) return;
+    GS.state.busy = true;
+    GS.views.renderTitle();
+    try {
+      const result = await api.toggle();
+      if (result && result.error) throw new Error(result.error);
+      GS.state.lastError = null;
+      const snap = await api.state();
+      applySnapshot(snap);
+      refresh();
+      GS.ui.toast(GS.state.stretched ? 'Растяг включён' : 'Растяг выключен', GS.state.stretched ? 'ok' : 'info');
+    } catch (error) {
+      GS.state.lastError = error.message;
+      GS.ui.toast(error.message, 'err');
+      GS.views.renderTitle();
+    } finally {
+      GS.state.busy = false;
+      GS.views.renderTitle();
+    }
+  };
+
+  const previewStretch = async () => {
+    if (GS.state.busy) return;
+    GS.state.busy = true;
+    $('preview').classList.add('is-sweeping');
+    GS.views.renderTitle();
+    try {
+      const result = await api.preview();
+      if (result && result.error) throw new Error(result.error);
+      const snap = await api.state();
+      applySnapshot(snap);
+      refresh();
+      GS.ui.toast('Проверка прошла: экран растянулся и вернулся', 'ok');
+    } catch (error) {
+      GS.ui.toast(error.message, 'err');
+    } finally {
+      GS.state.busy = false;
+      setTimeout(() => $('preview').classList.remove('is-sweeping'), 700);
+      GS.views.renderTitle();
+    }
+  };
+
+  /* ─────────── Запись бинда ─────────── */
+  const recordBind = (gameId) => {
+    if (GS.state.recording) return;
+    GS.state.recording = true;
+    const button = $('btnRecordBind');
+    const label = gameId ? GS.helpers.game(gameId) : null;
+    if (button) {
+      button.classList.add('is-recording');
+      button.innerHTML = '<span class="rec-dot"></span> Слушаю…';
+    }
+    GS.views.renderBinds();
+    const stop = GS.hotkey.capture({
+      onPreview(accelerator) {
+        const keys = gameId ? document.querySelector(`[data-bind-game="${gameId}"]`) : $('mainKeys');
+        if (keys && keys.previousElementSibling) keys.previousElementSibling.innerHTML = GS.ui.keysHTML(accelerator, 'sm');
+        if (!gameId && $('mainKeys')) $('mainKeys').innerHTML = GS.ui.keysHTML(accelerator);
+        if (button) button.textContent = GS.ui.labelFor(accelerator);
+      },
+      async onDone(accelerator) {
+        GS.state.recording = false;
+        if (button) {
+          button.classList.remove('is-recording');
+          button.innerHTML = '<span class="rec-dot"></span> Записать бинд';
+        }
+        if (!accelerator) {
+          GS.ui.toast('Запись отменена', 'info');
+          GS.views.renderBinds();
+          return;
+        }
+        const check = GS.hotkey.validate(accelerator);
+        if (!check.ok) {
+          GS.ui.toast(check.error, 'warn');
+          GS.views.renderBinds();
+          return;
+        }
+        try {
+          const result = await api.setHotkey(accelerator, gameId);
+          if (result && result.ok === false) throw new Error(result.error || 'комбинация занята');
+          const snap = await api.state();
+          applySnapshot(snap);
+          refresh();
+          GS.ui.toast(
+            gameId && label ? `${label.name}: ${GS.ui.labelFor(accelerator)}` : `Бинд сохранён: ${GS.ui.labelFor(accelerator)}`,
+            'ok'
+          );
+        } catch (error) {
+          GS.ui.toast(`Бинд не сохранён: ${error.message}`, 'err');
+          GS.views.renderBinds();
+        }
+      }
+    });
+    // страховка: если запись прервалась кликом вне окна
+    GS.state.stopRecording = stop;
   };
 
   /* ─────────── Действия ─────────── */
-  const actions = (GS.actions = {
-    async refresh() {
-      const snapshot = await GS.api.state();
-      repaint(snapshot);
-      return snapshot;
-    },
-
-    async refreshRunning() {
-      try {
-        const running = await GS.api.runningGames();
-        GS.state.running = running || [];
-        views.renderProcs();
-        $('#procBadge') && ($('#procBadge').textContent = GS.state.running.length ? `${GS.state.running.length} в работе` : 'процессы');
-      } catch (error) {
-        GS.state.running = [];
-        views.renderProcs();
-      }
-    },
-
-    async patchLocal(patch) {
-      GS.state.settings = Object.assign({}, GS.state.settings, patch);
-      applyTheme();
-      views.renderAll();
-      try {
-        const snapshot = await GS.api.patch(patch);
-        repaint(snapshot);
-      } catch (error) {
-        toast('Не удалось сохранить настройку: ' + error.message, 'err');
-      }
-    },
-
-    setSetting(key, value) {
-      return actions.patchLocal({ [key]: value });
-    },
-
-    setTheme(theme) {
-      return actions.patchLocal({ theme });
-    },
-
-    setQuality(quality) {
-      return actions.patchLocal({ quality });
-    },
-
-    setBaseRes(baseRes) {
-      return actions.patchLocal({ baseRes });
-    },
-
-    setDisplay(displayId) {
-      return actions.patchLocal({ displayId });
-    },
-
-    async selectGame(id) {
-      const snapshot = await GS.api.selectGame(id);
-      repaint(snapshot);
-      const game = GS.helpers.game(id);
-      if (game) toast(`Активная игра — ${game.name}`, 'ok', 1800);
-    },
-
-    async toggleGame(id, enabled) {
-      const games = GS.state.settings.games.map((game) => (game.id === id ? Object.assign({}, game, { enabled }) : game));
-      return actions.patchLocal({ games });
-    },
-
-    async toggleStretch(force) {
-      const power = $('#powerBtn');
-      const next = typeof force === 'boolean' ? force : !GS.state.stretched;
-      GS.state.stretched = next;
-      if (power) power.setAttribute('aria-pressed', next ? 'true' : 'false');
-      views.renderEngine();
-      views.renderHero();
-      $('#preview')?.classList.add('is-sweeping');
-      setTimeout(() => $('#preview')?.classList.remove('is-sweeping'), 780);
-      try {
-        const result = await GS.api.stretch(next);
-        if (result && result.ok === false) {
-          GS.state.stretched = !next;
-          GS.state.lastError = result.error || 'Движок не смог переключить режим';
-          repaint();
-          toast(GS.state.lastError, 'err', 3800);
-          return;
-        }
-        repaint(result);
-      } catch (error) {
-        GS.state.stretched = !next;
-        repaint();
-        toast('Ошибка движка: ' + error.message, 'err', 3800);
-      }
-    },
-
-    async resetStretch() {
-      try {
-        const result = await GS.api.resetStretch();
-        repaint(result);
-        toast('Режим дисплея сброшен', 'ok');
-      } catch (error) {
-        toast('Не удалось сбросить: ' + error.message, 'err');
-      }
-    },
-
-    async useProcess(proc) {
-      const known = GS.state.settings.games.find((game) =>
-        (game.exe || []).some((e) => e.toLowerCase() === String(proc.exe).toLowerCase())
-      );
-      if (known) {
-        await actions.selectGame(known.id);
-        if (!known.enabled) await actions.toggleGame(known.id, true);
-        return;
-      }
-      await actions.addGame({
-        id: 'custom-' + String(proc.exe).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        name: proc.name || GS.ui.shortExe(proc.exe),
-        exe: [proc.exe],
-        letters: String(proc.name || proc.exe).slice(0, 2).toUpperCase(),
-        accent: 'orange',
-        base: GS.state.settings.baseRes,
-        custom: true,
-        path: proc.path || null
-      });
-    },
-
-    async addGame(game) {
-      const snapshot = await GS.api.addGame(game);
-      repaint(snapshot);
-      toast(`Игра «${game.name}» добавлена`, 'ok');
-    },
-
-    async pickGame() {
-      try {
-        const picked = await GS.api.pickExe();
-        if (!picked) return;
-        await actions.addGame(picked);
-      } catch (error) {
-        toast('Не удалось добавить игру: ' + error.message, 'err');
-      }
-    },
-
-    async detectGames() {
-      await actions.refreshRunning();
-      const running = GS.state.running || [];
-      if (!running.length) {
-        toast('Запущенных игр не видно — стартуйте игру и попробуйте снова', 'warn', 3200);
-        return;
-      }
-      toast(`Найдено процессов: ${running.length}`, 'ok', 2000);
-    },
-
-    async recordBind(gameId) {
-      if (views.ui.recording) return;
-      views.ui.recording = true;
-      views.renderBinds();
-      const isMain = !gameId;
-      const hint = isMain ? 'Жду комбинацию для главного бинда…' : 'Жду комбинацию для игры…';
-      toast(hint, 'info', 2200);
-
-      GS.hotkey.capture({
-        onPreview: (acc) => {
-          const host = isMain ? $('#mainKeys') : null;
-          if (host) renderKeys(host, acc);
-        },
-        onDone: async (acc) => {
-          views.ui.recording = false;
-          if (!acc) {
-            views.renderBinds();
-            toast('Запись бинда отменена', 'info', 1800);
-            return;
-          }
-          const check = GS.hotkey.validate(acc);
-          if (!check.ok) {
-            views.renderBinds();
-            toast(check.error, 'err', 3200);
-            return;
-          }
-          try {
-            const result = await GS.api.setHotkey(acc, gameId || null);
-            if (result && result.ok === false) {
-              views.renderBinds();
-              toast(result.error || 'Клавиша занята другой программой', 'err', 3600);
-              return;
-            }
-            if (isMain) {
-              await actions.patchLocal({ hotkey: acc });
-            } else {
-              const games = GS.state.settings.games.map((game) =>
-                game.id === gameId ? Object.assign({}, game, { hotkey: acc }) : game
-              );
-              await actions.patchLocal({ games });
-            }
-            toast(`Бинд сохранён: ${acc.replace('CommandOrControl', 'Ctrl')}`, 'ok');
-          } catch (error) {
-            views.renderBinds();
-            toast('Не удалось назначить бинд: ' + error.message, 'err', 3400);
-          }
-        }
-      });
-    },
-
-    removeGame(id) {
-      const game = GS.helpers.game(id);
-      if (!game) return;
-      GS.ui.modal({
-        title: 'Удалить игру?',
-        body: `<p>«<strong>${GS.ui.esc(game.name)}</strong>» пропадёт из списка вместе со своим биндом. Остальные профили не изменятся.</p>`,
-        actions: [
-          { label: 'Отмена' },
-          {
-            label: 'Удалить',
-            kind: 'danger',
-            onClick: async () => {
-              const snapshot = await GS.api.removeGame(id);
-              repaint(snapshot);
-              toast('Игра удалена', 'ok');
-            }
-          }
-        ]
-      });
-    },
-
-    recordGameBind(gameId) {
-      return actions.recordBind(gameId);
-    },
-
-    async clearBind() {
-      const games = GS.state.settings.games.map((game) => Object.assign({}, game, { hotkey: null }));
-      await actions.patchLocal({ games, hotkey: 'F8' });
-      toast('Бинды сброшены к F8', 'ok');
-    },
-
-    async openData() {
-      await GS.api.openData();
-      toast('Профили открыты в проводнике', 'ok');
-    },
-
-    async resetAll() {
-      GS.ui.modal({
-        title: 'Сбросить всё?',
-        body: '<p>Настройки, профили игр и бинды вернутся к значениям по умолчанию. Режим дисплея будет восстановлен.</p>',
-        actions: [
-          { label: 'Отмена' },
-          {
-            label: 'Сбросить',
-            kind: 'danger',
-            onClick: async () => {
-              const snapshot = await GS.api.resetAll();
-              repaint(snapshot);
-              toast('Всё сброшено', 'ok');
-            }
-          }
-        ]
-      });
-    },
-
-    async checkUpdate() {
-      try {
-        const result = await GS.api.checkUpdate();
-        if (result && result.hasUpdate) toast(`Доступна версия ${result.latest}`, 'warn', 4000);
-        else toast(`Установлена последняя версия ${GS.state.version}`, 'ok', 2600);
-      } catch (error) {
-        toast('Не удалось проверить обновления', 'warn', 2600);
-      }
+  const applyRecommended = async () => {
+    const fitting = GS.helpers.fitting();
+    if (!fitting || !fitting.available) {
+      GS.ui.toast('Нет данных о дисплее — нажмите «Проверить режимы»', 'warn');
+      return;
     }
-  });
-
-  /* ─────────── Привязка статических элементов ─────────── */
-  const bindStatic = () => {
-    $('#powerBtn').addEventListener('click', () => actions.toggleStretch());
-    $('#heroBind').addEventListener('click', () => {
-      views.setPage('binds');
-      actions.recordBind(null);
-    });
-    $('#heroGame').addEventListener('click', () => views.setPage('games'));
-    $('#btnOpenGames').addEventListener('click', () => views.setPage('games'));
-    $('#btnTestStretch').addEventListener('click', async () => {
-      if (GS.state.stretched) {
-        toast('Растяг уже включён — выключите биндом, чтобы сравнить', 'info', 2600);
-        return;
-      }
-      toast('Включаю растяг на 2 секунды…', 'info', 2000);
-      await actions.toggleStretch(true);
-      await GS.ui.sleep(2000);
-      await actions.toggleStretch(false);
-      toast('Если картинка на секунду растянулась — движок работает', 'ok', 3200);
-    });
-    $('#btnAddGame').addEventListener('click', () => actions.pickGame());
-    $('#btnDetect').addEventListener('click', () => actions.detectGames());
-    $('#btnRecordBind').addEventListener('click', () => actions.recordBind(null));
-    $('#btnClearBind').addEventListener('click', () => actions.clearBind());
-    $('#btnResetStretch').addEventListener('click', () => actions.resetStretch());
-    $('#btnOpenData').addEventListener('click', () => actions.openData());
-    $('#btnResetAll').addEventListener('click', () => actions.resetAll());
-    $('#btnCheckUpdate').addEventListener('click', () => actions.checkUpdate());
-
-    const linkRepo = $('#linkRepo');
-    if (linkRepo) {
-      linkRepo.addEventListener('click', async (event) => {
-        if (!GS.api.hasBridge) return;
-        event.preventDefault();
-        try {
-          await GS.api.call('app:open-external', linkRepo.href);
-        } catch {
-          /* внешний браузер не открылся — остаётся обычная ссылка */
-        }
-      });
-    }
-
-    $('#btnMin')?.addEventListener('click', () => GS.api.windowAction('minimize'));
-    $('#btnClose')?.addEventListener('click', () => GS.api.windowAction('close'));
-
-    // Горячие клавиши внутри окна
-    window.addEventListener('keydown', (event) => {
-      const tag = (event.target && event.target.tagName) || '';
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
-      if (event.key === ' ' && !event.ctrlKey) {
-        event.preventDefault();
-        actions.toggleStretch();
-      }
-      if (event.ctrlKey && event.key.toLowerCase() === 'r') {
-        event.preventDefault();
-        actions.refreshRunning();
-      }
-    });
+    const games = GS.state.settings.games.map((game) =>
+      fitting.baseRes ? Object.assign({}, game, { base: fitting.baseRes }) : game
+    );
+    await patch({ baseMode: 'auto', baseRes: fitting.baseRes, games });
+    GS.ui.toast(`Разрешение игры: ${fitting.baseRes.replace('x', '×')}`, 'ok');
   };
 
-  /* ─────────── События движка ─────────── */
-  const bindEngineEvents = () => {
-    GS.api.on('engine:state', (snapshot) => {
-      repaint(snapshot);
-    });
-    GS.api.on('engine:toggle', (payload) => {
-      if (typeof payload?.stretched === 'boolean') {
-        GS.state.stretched = payload.stretched;
-        repaint();
-      }
-    });
-    GS.api.on('engine:error', (payload) => {
-      GS.state.lastError = payload?.error || 'Ошибка движка';
-      views.renderEngine();
-      toast(GS.state.lastError, 'err', 4000);
-    });
-    GS.api.on('engine:foreground', (payload) => {
-      GS.state.foreground = payload || {};
-      views.renderHero();
-    });
-  };
-
-  /* ─────────── Запуск ─────────── */
-  const boot = async () => {
-    views.init();
-    bindStatic();
-    bindEngineEvents();
-
+  const scanModes = async () => {
+    const btn = $('btnScanModes');
+    if (btn) btn.disabled = true;
     try {
-      const [snapshot, info] = await Promise.all([GS.api.state(), GS.api.info().catch(() => null)]);
-      mergeState(snapshot);
-      if (info) GS.state.info = info;
-      if (GS.state.version == null && info) GS.state.version = info.version;
+      const monitors = await api.listDisplays();
+      GS.state.monitors = Array.isArray(monitors) ? monitors : [];
+      const snap = await api.state();
+      applySnapshot(snap);
+      refresh();
+      const panel = (GS.state.monitors || []).find((monitor) => monitor.internalPanel);
+      GS.ui.toast(
+        panel
+          ? `Найдено ${GS.state.monitors.length} дисплеев · режим панели: ${panel.scaling || 'неизвестен'}`
+          : `Найдено ${GS.state.monitors.length} дисплеев`,
+        'ok'
+      );
     } catch (error) {
-      toast('Движок не ответил: ' + error.message, 'err', 4000);
+      GS.ui.toast(`Не удалось прочитать режимы: ${error.message}`, 'err');
+    } finally {
+      if (btn) btn.disabled = false;
     }
-
-    repaint();
-    await sleep(30);
-    views.moveGlider();
-    actions.refreshRunning().catch(() => {});
-
-    // Периодический опрос: запущенные процессы и состояние дисплеев
-    setInterval(() => actions.refreshRunning().catch(() => {}), 6000);
-    setInterval(async () => {
-      try {
-        const snapshot = await GS.api.state();
-        if (snapshot && snapshot.stretched !== GS.state.stretched) repaint(snapshot);
-      } catch {
-        /* движок занят — не мешаем */
-      }
-    }, 4000);
   };
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  const checkUpdate = async () => {
+    try {
+      const result = await api.checkUpdate();
+      GS.ui.toast(result && result.hasUpdate ? `Есть версия ${result.latest}` : 'Установлена последняя версия', 'ok');
+    } catch (error) {
+      GS.ui.toast(`Проверка не удалась: ${error.message}`, 'warn');
+    }
+  };
+
+  /* ─────────── Слушатели ─────────── */
+  const bindStatic = () => {
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.addEventListener('click', () => setPage(btn.dataset.page));
+    });
+
+    $('btnCollapse').addEventListener('click', () => {
+      const next = !document.body.classList.contains('nav-collapsed');
+      document.body.classList.toggle('nav-collapsed', next);
+      GS.state.settings.sidebarCollapsed = next;
+      patch({ sidebarCollapsed: next });
+    });
+
+    $('btnMin').addEventListener('click', () => api.windowAction('minimize'));
+    $('btnClose').addEventListener('click', () => api.windowAction('close'));
+
+    $('heroGame').addEventListener('click', () => setPage('games'));
+    $('btnOpenGames').addEventListener('click', () => setPage('games'));
+    $('heroBind').addEventListener('click', () => {
+      setPage('binds');
+      setTimeout(() => recordBind(null), 260);
+    });
+
+    $('powerBtn').addEventListener('click', (event) => {
+      const power = event.currentTarget;
+      power.classList.remove('power--pulse');
+      void power.offsetWidth;
+      power.classList.add('power--pulse');
+      toggleStretch();
+    });
+
+    $('btnTestStretch').addEventListener('click', previewStretch);
+    $('btnRefreshRunning').addEventListener('click', () => refreshRunning(false));
+    $('btnDetect').addEventListener('click', detectGames);
+
+    $('btnAddGame').addEventListener('click', async () => {
+      try {
+        const picked = await api.pickExe();
+        if (!picked) return;
+        const snap = await api.addGame(Object.assign({ enabled: true, hotkey: null, custom: true }, picked));
+        applySnapshot(snap);
+        refresh();
+        GS.ui.toast(`«${picked.name}» в списке игр`, 'ok');
+      } catch (error) {
+        GS.ui.toast(`Не удалось добавить игру: ${error.message}`, 'err');
+      }
+    });
+
+    $('btnRecordBind').addEventListener('click', () => recordBind(null));
+    $('btnClearBind').addEventListener('click', async () => {
+      try {
+        const result = await api.setHotkey('F8', null);
+        if (result && result.ok === false) throw new Error(result.error);
+        const snap = await api.state();
+        applySnapshot(snap);
+        refresh();
+        GS.ui.toast('Бинд сброшен на F8', 'info');
+      } catch (error) {
+        GS.ui.toast(`Не удалось сбросить: ${error.message}`, 'err');
+      }
+    });
+
+    document.querySelectorAll('#qualityCards .qcard').forEach((card) => {
+      card.addEventListener('click', () => {
+        patch({ quality: card.dataset.quality });
+        GS.ui.toast(
+          { gpu: 'Резкий GPU-стретч включён', pixel: 'Пиксель-в-пиксель: подбирайте кратное разрешение', aspect: 'Растяг отключён, пропорции сохранены' }[
+            card.dataset.quality
+          ],
+          'info'
+        );
+      });
+    });
+
+    $('btnApplyFit').addEventListener('click', applyRecommended);
+    $('btnScanModes').addEventListener('click', scanModes);
+    $('btnCheckUpdate').addEventListener('click', checkUpdate);
+
+    $('baseRes').addEventListener('change', (event) => {
+      patch({ baseMode: 'manual', baseRes: event.target.value });
+    });
+
+    document.querySelectorAll('[data-setting]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const payload = { [input.dataset.setting]: input.checked };
+        if (input.dataset.setting === 'animations') document.body.classList.toggle('no-motion', !input.checked);
+        patch(payload);
+      });
+    });
+
+    $('themePicker').addEventListener('click', (event) => {
+      const btn = event.target.closest('.theme');
+      if (!btn) return;
+      applyTheme(btn.dataset.theme);
+      patch({ theme: btn.dataset.theme });
+    });
+
+    $('displaySelect').addEventListener('change', (event) => {
+      patch({ displayId: event.target.value });
+    });
+
+    $('gameSearch').addEventListener('input', (event) => {
+      GS.state.query = event.target.value.trim().toLowerCase();
+      GS.views.renderGamesPage();
+    });
+
+    $('gameFilter').addEventListener('click', (event) => {
+      const btn = event.target.closest('button');
+      if (!btn) return;
+      GS.state.filter = btn.dataset.v;
+      document.querySelectorAll('#gameFilter button').forEach((item) => item.classList.toggle('is-active', item === btn));
+      GS.views.renderGamesPage();
+    });
+
+    $('gamesGrid').addEventListener('click', (event) => {
+      if (event.target.closest('.switch')) return;
+      const del = event.target.closest('[data-game-del]');
+      if (del) {
+        event.stopPropagation();
+        GS.ui.modal({
+          title: 'Убрать игру',
+          body: `<p>Игра <strong>${escSafe(GS.helpers.game(del.dataset.gameDel)?.name || '')}</strong> исчезнет из списка, но останется на компьютере.</p>`,
+          confirm: 'Убрать',
+          danger: true,
+          onConfirm: () => removeGame(del.dataset.gameDel)
+        });
+        return;
+      }
+      const card = event.target.closest('[data-game]');
+      if (card) selectGame(card.dataset.game);
+    });
+
+    $('gamesGrid').addEventListener('change', (event) => {
+      const input = event.target.closest('[data-game-toggle]');
+      if (!input) return;
+      event.stopPropagation();
+      toggleGame(input.dataset.gameToggle, input.checked);
+    });
+
+    $('gamesGrid').addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const card = event.target.closest('[data-game]');
+      if (!card) return;
+      event.preventDefault();
+      selectGame(card.dataset.game);
+    });
+
+    const handleRunningClick = (event) => {
+      const node = event.target.closest('[data-running-exe]');
+      if (!node) return;
+      const inList = node.dataset.inList === '1';
+      const id = node.dataset.runningId;
+      if (inList && id) {
+        selectGame(id);
+        setPage('stretch');
+        return;
+      }
+      addFromExe({ exe: node.dataset.runningExe, name: node.dataset.runningName, id: id || null });
+    };
+    $('procList').addEventListener('click', handleRunningClick);
+    $('runningList').addEventListener('click', handleRunningClick);
+
+    $('detectedList').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-detected-id]');
+      if (!chip) return;
+      const id = chip.dataset.detectedId;
+      if (chip.dataset.inList === '1') {
+        selectGame(id);
+        setPage('stretch');
+        return;
+      }
+      addFromExe({
+        id,
+        exe: chip.dataset.detectedExe,
+        name: chip.dataset.detectedName,
+        path: chip.dataset.detectedPath,
+        base: chip.dataset.detectedBase || null
+      });
+    });
+
+    $('bindList').addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-bind-game]');
+      if (btn) recordBind(btn.dataset.bindGame);
+    });
+
+    $('btnResetStretch').addEventListener('click', async () => {
+      try {
+        const result = await api.resetStretch();
+        if (result && result.error) throw new Error(result.error);
+        const snap = await api.state();
+        applySnapshot(snap);
+        refresh();
+        GS.ui.toast('Режим дисплея возвращён к обычному', 'info');
+      } catch (error) {
+        GS.ui.toast(`Не удалось сбросить: ${error.message}`, 'err');
+      }
+    });
+
+    $('btnOpenData').addEventListener('click', () => api.openData());
+    $('btnResetAll').addEventListener('click', () => {
+      GS.ui.modal({
+        title: 'Сбросить все настройки',
+        body: '<p>Настройки, профили и бинды вернутся к значениям по умолчанию. Игры, добавленные вручную, тоже исчезнут.</p>',
+        confirm: 'Сбросить',
+        danger: true,
+        onConfirm: async () => {
+          try {
+            const snap = await api.resetAll();
+            applySnapshot(snap);
+            applyTheme(GS.state.settings.theme);
+            applyCollapsed();
+            refresh();
+            GS.ui.toast('Настройки сброшены', 'info');
+          } catch (error) {
+            GS.ui.toast(`Не удалось сбросить: ${error.message}`, 'err');
+          }
+        }
+      });
+    });
+
+    $('linkRepo').addEventListener('click', (event) => {
+      event.preventDefault();
+      api.openExternal('https://github.com/granat0v/GranatovPlayer');
+    });
+
+    $('modal').addEventListener('click', (event) => {
+      if (event.target.closest('[data-close]')) GS.ui.modal.close();
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !$('modal').hidden) GS.ui.modal.close();
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyB') {
+        event.preventDefault();
+        $('btnCollapse').click();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyR' && event.shiftKey) {
+        event.preventDefault();
+        api.windowAction('reload');
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      const active = document.querySelector('.nav-item.is-active');
+      if (active) GS.ui.moveGlider(active);
+    });
+  };
+
+  const escSafe = (value) =>
+    String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+
+  /* ─────────── Подписки движка ─────────── */
+  const subscribe = () => {
+    api.on('engine:state', (snap) => {
+      applySnapshot(snap);
+      refresh();
+    });
+    api.on('engine:toggle', (payload) => {
+      if (payload && 'stretched' in payload) {
+        GS.state.stretched = !!payload.stretched;
+        if ('method' in payload) GS.state.method = payload.method;
+      }
+      refresh();
+      if (GS.state.stretched) {
+        GS.ui.toast('Растяг включён', 'ok');
+        GS.ui.flashNumber($('statSharp'));
+      }
+    });
+    api.on('engine:error', (payload) => {
+      const message = (payload && payload.error) || 'Windows не дал переключить режим';
+      GS.state.lastError = message;
+      GS.ui.toast(message, 'err');
+      GS.views.renderTitle();
+      const diag = $('diagBox');
+      if (diag) {
+        const row = document.createElement('div');
+        row.className = 'diag__row';
+        row.innerHTML = `<span>Ошибка</span><b class="diag__bad">${escSafe(message)}</b>`;
+        diag.prepend(row);
+      }
+    });
+    api.on('engine:foreground', (payload) => {
+      GS.state.foreground = payload || { process: '', title: '' };
+      GS.views.renderHero();
+      GS.views.renderTitle();
+    });
+    api.on('engine:hotkeys', (payload) => {
+      if (payload && payload.failed && payload.failed.length) {
+        GS.ui.toast(`Клавиша ${payload.failed[0]} занята другой программой`, 'warn');
+      }
+    });
+  };
+
+  const boot = async () => {
+    if (booted) return;
+    booted = true;
+    bindStatic();
+    subscribe();
+    try {
+      const snap = await api.state();
+      applySnapshot(snap);
+    } catch (error) {
+      GS.ui.toast(`Движок не ответил: ${error.message}`, 'err');
+    }
+    applyTheme(GS.state.settings.theme || 'nebula');
+    applyMotion();
+    applyCollapsed();
+    setPage(new URLSearchParams(location.search).get('page') || 'stretch', true);
+    refresh();
+    requestAnimationFrame(() => {
+      document.body.classList.add('is-ready');
+      const active = document.querySelector('.nav-item.is-active');
+      if (active) GS.ui.moveGlider(active);
+    });
+    refreshRunning(true);
+    refreshInfo();
+    // Не мешаем первому кадру: поиск стартует, когда интерфейс уже готов.
+    setTimeout(autoDetect, 1200);
+  };
+
+  // Точка входа для тестов и скриншотов (в приложении не используется).
+  GS.app = {
+    setPage,
+    refresh,
+    toggleStretch,
+    previewStretch,
+    patch,
+    recordBind,
+    detectGames,
+    refreshRunning,
+    get booted() {
+      return booted;
+    }
+  };
+
+  document.addEventListener('DOMContentLoaded', boot);
 })();

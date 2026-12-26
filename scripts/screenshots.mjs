@@ -34,7 +34,7 @@ const shot = async (page, name) => {
 };
 
 const openPage = async (page, key) => {
-  await page.evaluate((k) => window.GS.views.setPage(k), key);
+  await page.evaluate((k) => window.GS.app.setPage(k), key);
   await new Promise((r) => setTimeout(r, 620));
 };
 
@@ -46,7 +46,7 @@ const browser = await puppeteer.launch({
 
 try {
   const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 820, deviceScaleFactor: 2 });
+  await page.setViewport({ width: 1366, height: 768, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push('console: ' + m.text());
@@ -60,11 +60,13 @@ try {
   await shot(page, '01-stretch-off.png');
 
   // Включаем растяг
-  await page.evaluate(() => window.GS.actions.toggleStretch(true));
-  await new Promise((r) => setTimeout(r, 900));
+  await page.evaluate(() => window.GS.app.toggleStretch());
+  await new Promise((r) => setTimeout(r, 1100));
   await shot(page, '02-stretch-on.png');
 
   await openPage(page, 'games');
+  await page.evaluate(() => window.GS.app.detectGames());
+  await new Promise((r) => setTimeout(r, 900));
   await shot(page, '03-games.png');
 
   await openPage(page, 'binds');
@@ -81,11 +83,21 @@ try {
 
   // Тема midnight на главной
   await page.evaluate(async () => {
-    await window.GS.actions.setTheme('midnight');
-    window.GS.views.setPage('stretch');
+    await window.GS.app.patch({ theme: 'midnight' });
+    document.documentElement.dataset.theme = 'midnight';
+    window.GS.app.setPage('stretch');
   });
   await new Promise((r) => setTimeout(r, 700));
   await shot(page, '08-theme-midnight.png');
+
+  // Свёрнутое меню — режим для маленьких экранов
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = 'nebula';
+    document.body.classList.add('nav-collapsed');
+    window.GS.ui.moveGlider(document.querySelector('.nav-item.is-active'));
+  });
+  await new Promise((r) => setTimeout(r, 700));
+  await shot(page, '09-nav-collapsed.png');
 
   // Состояние движка рядом со снимками — читаем данные, а не «на глаз»
   const diag = await page.evaluate(() => ({
@@ -93,9 +105,12 @@ try {
     stretched: window.GS.state.stretched,
     theme: document.documentElement.dataset.theme,
     games: document.querySelectorAll('#gamesGrid .game').length,
+    chips: document.querySelectorAll('#runningList .chip, #detectedList .chip').length,
     keys: document.querySelector('#mainKeys')?.textContent?.trim(),
     previewOn: document.getElementById('preview')?.classList.contains('is-on'),
-    pill: document.getElementById('engineText')?.textContent
+    pill: document.getElementById('engineText')?.textContent,
+    collapsed: document.body.classList.contains('nav-collapsed'),
+    glider: document.getElementById('navGlider')?.style.getPropertyValue('--y')
   }));
   console.log('диагностика:', JSON.stringify(diag));
   writeFileSync(path.join(root, 'screenshots/diag.json'), JSON.stringify(diag, null, 2));

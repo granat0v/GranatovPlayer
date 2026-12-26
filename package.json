@@ -1,7 +1,7 @@
 {
   "name": "grtvsprain",
   "productName": "grtvSprain",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "grtvSprain — растяжение изображения в играх по бинду: GPU-стретч без мыла, профили под каждую игру",
   "main": "src/main/main.js",
   "author": "Granatov",
@@ -9,11 +9,12 @@
   "scripts": {
     "start": "electron .",
     "postinstall": "node scripts/copy-fonts.mjs",
-    "check": "node scripts/check.mjs",
+    "check": "node scripts/check.mjs && node scripts/test-detect.mjs && node scripts/check-ui.mjs",
     "icon": "node scripts/make-icon.mjs",
     "shots": "node scripts/screenshots.mjs",
     "pack:win": "electron-builder --win dir",
-    "dist:win": "electron-builder --win --publish never"
+    "dist:win": "electron-builder --win --publish never",
+    "test:ui": "node scripts/test-ui.mjs"
   },
   "dependencies": {
     "@fontsource/golos-text": "^5.2.5",

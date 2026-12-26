@@ -1,122 +1,148 @@
-/* Мелкие помощники интерфейса: DOM, тосты, кейкапы, модалка. */
+/* Мелкие элементы интерфейса: тосты, модалка, кейкапы, глиссер меню. */
 (function () {
   const GS = (window.GS = window.GS || {});
+  const $ = (id) => document.getElementById(id);
 
-  const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-
-  const el = (tag, cls, html) => {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (html != null) node.innerHTML = html;
-    return node;
-  };
-
-  const esc = (str) =>
-    String(str == null ? '' : str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-  /* ─────────── Тосты ─────────── */
-  const toast = (text, kind = 'info', ms = 2600) => {
-    const host = $('#toasts');
-    if (!host) return;
-    const icons = { info: 'i', ok: '✓', warn: '!', err: '×' };
-    const node = el('div', `toast toast--${kind}`, `<span class="toast__icon">${icons[kind] || 'i'}</span><span>${esc(text)}</span>`);
-    host.appendChild(node);
-    setTimeout(() => {
-      node.classList.add('is-out');
-      setTimeout(() => node.remove(), 320);
-    }, ms);
-    while (host.children.length > 3) host.firstElementChild.remove();
-  };
-
-  /* ─────────── Бинды: подписи клавиш ─────────── */
-  const KEY_LABELS = {
-    CommandOrControl: 'Ctrl',
-    Control: 'Ctrl',
-    Super: 'Win',
-    Meta: 'Win',
-    Plus: '+',
-    Space: 'Space',
+  const TITLES = {
+    F1: 'F1',
+    F2: 'F2',
+    F3: 'F3',
+    F4: 'F4',
+    F5: 'F5',
+    F6: 'F6',
+    F7: 'F7',
+    F8: 'F8',
+    F9: 'F9',
+    F10: 'F10',
+    F11: 'F11',
+    F12: 'F12',
+    Escape: 'Esc',
+    Space: 'Пробел',
+    Insert: 'Ins',
+    Delete: 'Del',
+    Home: 'Home',
+    End: 'End',
+    PageUp: 'PgUp',
+    PageDown: 'PgDn',
     Up: '↑',
     Down: '↓',
     Left: '←',
     Right: '→',
-    Escape: 'Esc',
-    Return: 'Enter'
+    Tab: 'Tab',
+    Enter: 'Enter',
+    Backspace: 'Backspace',
+    CommandOrControl: 'Ctrl',
+    Control: 'Ctrl',
+    Alt: 'Alt',
+    Shift: 'Shift',
+    Super: 'Win',
+    Meta: 'Win',
+    Plus: '+'
   };
 
-  const keyParts = (accelerator) =>
-    String(accelerator || '')
+  const MODIFIERS = ['CommandOrControl', 'Control', 'Ctrl', 'Alt', 'Shift', 'Super', 'Meta'];
+
+  const normalizeAccelerator = (input) => {
+    if (!input) return '';
+    const parts = String(input)
       .split('+')
-      .map((p) => p.trim())
+      .map((part) => part.trim())
       .filter(Boolean);
+    const mods = parts.filter((part) => MODIFIERS.includes(part));
+    const keys = parts.filter((part) => !MODIFIERS.includes(part));
+    const ordered = ['CommandOrControl', 'Control', 'Ctrl', 'Alt', 'Shift', 'Super', 'Meta'].filter((mod) =>
+      mods.some((item) => item === mod || (mod === 'Control' && item === 'Ctrl') || (mod === 'Super' && item === 'Meta'))
+    );
+    return [...ordered, ...keys].join('+');
+  };
 
-  const keyLabel = (part) => KEY_LABELS[part] || part;
+  const splitAccelerator = (accelerator) => {
+    if (!accelerator) return [];
+    return normalizeAccelerator(accelerator).split('+');
+  };
 
-  const renderKeys = (host, accelerator, small) => {
+  const labelFor = (part) => TITLES[part] || (part.length === 1 ? part.toUpperCase() : part);
+
+  /** Разметка кейкапов: `Ctrl + F8`. */
+  const keysHTML = (accelerator, size) => {
+    const parts = splitAccelerator(accelerator);
+    if (!parts.length) return '<span class="keycap' + (size ? ' keycap--' + size : '') + '">—</span>';
+    const cls = size === 'sm' ? 'keycap keycap--sm' : 'keycap';
+    const plus = '<span class="keycap-plus">+</span>';
+    return parts.map((part) => `<span class="${cls}">${labelFor(part)}</span>`).join(plus);
+  };
+
+  const toast = (message, kind = 'info') => {
+    const host = $('toasts');
     if (!host) return;
-    const parts = keyParts(accelerator);
-    host.innerHTML = '';
-    host.dataset.keys = accelerator || '';
-    if (!parts.length) {
-      host.appendChild(el('span', `keycap${small ? ' keycap--small' : ''}`, '—'));
-      return;
+    const icons = { ok: '✓', warn: '!', err: '×', info: '•' };
+    const node = document.createElement('div');
+    node.className = `toast toast--${kind}`;
+    node.innerHTML = `<span class="toast__icon">${icons[kind] || icons.info}</span><span>${message}</span>`;
+    host.appendChild(node);
+    const ttl = kind === 'err' ? 6200 : 3600;
+    setTimeout(() => {
+      node.classList.add('is-out');
+      setTimeout(() => node.remove(), 260);
+    }, ttl);
+    while (host.children.length > 3) host.firstElementChild.remove();
+  };
+
+  const modal = {
+    open({ title, body, confirm, cancel, danger, onConfirm }) {
+      const root = $('modal');
+      if (!root) return null;
+      $('modalTitle').textContent = title || '';
+      $('modalBody').innerHTML = body || '';
+      const foot = $('modalFoot');
+      foot.innerHTML = `<button class="btn btn--ghost" data-modal="cancel">${cancel || 'Отмена'}</button>
+        <button class="btn ${danger ? 'btn--danger' : 'btn--primary'}" data-modal="ok">${confirm || 'Понятно'}</button>`;
+      const ok = foot.querySelector('[data-modal="ok"]');
+      foot.querySelector('[data-modal="cancel"]').onclick = () => modal.close();
+      ok.onclick = () => {
+        modal.close();
+        if (typeof onConfirm === 'function') onConfirm();
+      };
+      root.hidden = false;
+      setTimeout(() => ok.focus(), 40);
+      return root;
+    },
+    close() {
+      const root = $('modal');
+      if (root) root.hidden = true;
     }
-    parts.forEach((part, i) => {
-      if (i) host.appendChild(el('span', 'keycap keycap--plus', '+'));
-      host.appendChild(el('span', `keycap${small ? ' keycap--small' : ''}`, esc(keyLabel(part))));
+  };
+
+  /** Глиссер меню: позиция считается от реального layout, без измерений по тексту. */
+  const moveGlider = (activeButton) => {
+    const glider = $('navGlider');
+    const nav = $('nav');
+    if (!glider || !nav || !activeButton) return;
+    const navBox = nav.getBoundingClientRect();
+    const box = activeButton.getBoundingClientRect();
+    glider.style.setProperty('--y', `${Math.round(box.top - navBox.top)}px`);
+    glider.style.height = `${Math.round(box.height)}px`;
+  };
+
+  const pulseKey = (accelerator) => {
+    const caps = document.querySelectorAll('.bind-pill__caps .keycap');
+    caps.forEach((cap, index) => {
+      setTimeout(() => {
+        cap.classList.add('is-live');
+        setTimeout(() => cap.classList.remove('is-live'), 380);
+      }, index * 70);
     });
   };
 
-  /* ─────────── Модалка ─────────── */
-  let modalCloser = null;
-  const closeModal = () => {
-    const modal = $('#modal');
-    if (!modal || modal.hidden) return;
-    modal.hidden = true;
-    $('#modalBody').innerHTML = '';
-    $('#modalFoot').innerHTML = '';
-    modalCloser = null;
-  };
-
-  const modal = ({ title, body, actions = [] }) => {
-    const node = $('#modal');
+  const flashNumber = (node) => {
     if (!node) return;
-    $('#modalTitle').textContent = title || '';
-    const bodyHost = $('#modalBody');
-    bodyHost.innerHTML = typeof body === 'string' ? body : '';
-    if (body && typeof body !== 'string') bodyHost.appendChild(body);
-    const foot = $('#modalFoot');
-    foot.innerHTML = '';
-    actions.forEach((action) => {
-      const btn = el('button', `btn btn--${action.kind || 'ghost'}`, esc(action.label));
-      btn.addEventListener('click', () => {
-        if (action.onClick) action.onClick();
-        if (action.keepOpen !== true) closeModal();
-      });
-      foot.appendChild(btn);
-    });
-    node.hidden = false;
-    modalCloser = closeModal;
+    node.classList.remove('is-flip');
+    void node.offsetWidth;
+    node.classList.add('is-flip');
   };
 
-  $$('#modal [data-close]').forEach((node) => node.addEventListener('click', closeModal));
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modalCloser) {
-      e.preventDefault();
-      modalCloser();
-    }
-  });
+  const escapeHTML = (value) =>
+    String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
-  /* ─────────── Прочее ─────────── */
-  const resLabel = (w, h) => `${w}×${h}`;
-
-  const shortExe = (exe) => {
-    const value = Array.isArray(exe) ? exe[0] : exe;
-    return String(value || '').replace(/\.exe$/i, '').replace(/-Win64-Shipping$/i, '');
-  };
-
-  GS.ui = { $, $$, el, esc, sleep, toast, renderKeys, keyParts, keyLabel, modal, closeModal, resLabel, shortExe };
+  GS.ui = { toast, modal, keysHTML, splitAccelerator, normalizeAccelerator, labelFor, moveGlider, pulseKey, flashNumber, escapeHTML, $ };
 })();

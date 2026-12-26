@@ -2,14 +2,27 @@
 /* Главное окно: без системной рамки, со своим заголовком и анимациями. */
 
 const path = require('node:path');
-const { BrowserWindow, shell } = require('electron');
+const { BrowserWindow, shell, screen } = require('electron');
+
+/** Ноутбук — это 1366×768 или рабочая область с панелью задач: считаем окно от экрана. */
+function fitToWorkArea() {
+  const area = screen.getPrimaryDisplay().workAreaSize;
+  const width = Math.max(960, Math.min(1360, area.width - 72));
+  const height = Math.max(600, Math.min(880, area.height - 64));
+  return { width, height, area };
+}
 
 function createMainWindow({ log, onClose }) {
+  const size = fitToWorkArea();
+  log(`окно: ${size.width}×${size.height} (рабочая область ${size.area.width}×${size.area.height})`);
+
   const win = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    minWidth: 1040,
-    minHeight: 660,
+    width: size.width,
+    height: size.height,
+    minWidth: 920,
+    minHeight: 580,
+    useContentSize: true,
+    center: true,
     show: false,
     frame: false,
     roundedCorners: true,

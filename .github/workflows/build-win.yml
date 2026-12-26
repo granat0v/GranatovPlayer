@@ -25,7 +25,9 @@ jobs:
       - name: Зависимости
         run: npm ci
 
-      - name: Проверка синтаксиса
+      # Синтаксис всех JS-файлов, тесты парсеров автопоиска и сверка
+      # контракта интерфейса (id/классы/страницы) — без запуска Electron.
+      - name: Проверки кода и интерфейса
         run: npm run check
 
       # Мост к Windows Display API: компилируем C#, проверяем раскладку структур
@@ -119,5 +121,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "grtvSprain $VER" \
-            --notes "Установщик grtvSprain для Windows x64. Растяг по бинду: GPU-стретч без двойного размытия, профили под игры, плашка поверх игры." \
+            --notes "Установщик grtvSprain 1.1.0 для Windows x64. Растяг по бинду: исправлена ошибка 87 на панелях ноутбуков, GPU-стретч без двойного размытия, автопоиск игр в Steam/Epic, показ любых запущенных окон, автоподгонка под экран и новое меню." \
           || gh release upload "grtvsprain-v$VER" "${ASSETS[@]}" --clobber --repo "$GITHUB_REPOSITORY"

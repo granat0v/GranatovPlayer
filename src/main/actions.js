@@ -7,6 +7,7 @@ const https = require('node:https');
 const { app, dialog, shell } = require('electron');
 const { execFile } = require('node:child_process');
 const catalog = require('../shared/games.js');
+const { detectInstalled } = require('./detect');
 const { pretty } = require('./hotkeys');
 
 const execFileAsync = (file, args) =>
@@ -31,18 +32,28 @@ function createActions(deps) {
     dataPath: store.dir
   });
 
-  const snapshot = () => ({
-    settings: store.settings,
-    monitors: engine.monitors,
-    stretched: engine.stretched,
-    foreground: watcher ? watcher.foreground : { process: '', title: '' },
-    version: app.getVersion(),
-    platform: process.platform,
-    info: info(),
-    lastError
-  });
+  let detectedCache = { at: 0, value: null };
+
+  const snapshot = () => {
+    const fitting = engine.fitting ? engine.fitting(store.settings.displayId) : null;
+    return {
+      settings: store.settings,
+      monitors: engine.monitors,
+      stretched: engine.stretched,
+      foreground: watcher ? watcher.foreground : { process: '', title: '' },
+      fitting,
+      method: engine.current ? engine.current.method : null,
+      lastApply: engine.lastApply || null,
+      runningApps: runningCache.value || [],
+      version: app.getVersion(),
+      platform: process.platform,
+      info: info(),
+      lastError
+    };
+  };
 
   const broadcast = (channel, payload) => emit(channel, payload);
+  const runningCache = { at: 0, value: [] };
 
   const pushState = () => {
     broadcast('engine:state', snapshot());
@@ -62,14 +73,22 @@ function createActions(deps) {
   };
 
   /* ─────────── Растяг ─────────── */
-  const applyStretch = async ({ gameId = null, reason = 'manual' } = {}) => {
+  const applyStretch = async ({ gameId = null, reason = 'manual', forceMode = false } = {}) => {
     const settings = store.settings;
     const game = gameId ? store.settings.games.find((item) => item.id === gameId) : null;
+    const fitting = engine.fitting ? engine.fitting(settings.displayId) : null;
+    // Автоподгонка: пока пользователь не выбрал разрешение вручную, берём
+    // лучшее 4:3, которое даёт эта панель.
+    const baseRes =
+      settings.baseMode === 'manual'
+        ? settings.baseRes
+        : (fitting && fitting.available ? fitting.baseRes : (game && game.base) || settings.baseRes);
     const result = await engine.apply({
       quality: settings.quality,
       displayId: settings.displayId,
-      baseRes: (game && game.base) || settings.baseRes,
+      baseRes,
       switchMode: settings.switchMode,
+      forceMode,
       gameId: gameId || settings.activeGameId,
       reason
     });
@@ -92,6 +111,16 @@ function createActions(deps) {
   const toggleStretch = async (opts = {}) => {
     if (engine.stretched) return releaseStretch({ silent: false });
     return applyStretch(opts);
+  };
+
+  /** Проверка «на живую»: включаем растяг с гарантированно видимым эффектом и откатываем. */
+  const previewStretch = async ({ ms = 2200 } = {}) => {
+    if (engine.stretched) return { ok: false, error: 'Растяг уже включён — сначала выключите его биндом' };
+    const applied = await applyStretch({ reason: 'preview', forceMode: true });
+    if (!applied.ok) return applied;
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    await releaseStretch({ silent: false });
+    return { ok: true, method: applied.method };
   };
 
   /* ─────────── Настройки ─────────── */
@@ -122,7 +151,7 @@ function createActions(deps) {
     if (hotkeyChanged || gamesHotkeysChanged) registerHotkeys();
 
     // Если растяг уже включён — сразу применяем новые настройки качества/дисплея.
-    if (engine.stretched && ('quality' in patchObject || 'baseRes' in patchObject || 'displayId' in patchObject)) {
+    if (engine.stretched && ('quality' in patchObject || 'baseRes' in patchObject || 'baseMode' in patchObject || 'displayId' in patchObject)) {
       await applyStretch({ gameId: engine.current ? engine.current.gameId : next.activeGameId, reason: engine.current ? engine.current.reason : 'manual' });
     }
 
@@ -139,7 +168,10 @@ function createActions(deps) {
 
   const addGame = async (game) => {
     if (!game || !game.id) throw new Error('Игра без идентификатора');
-    store.addGame(game);
+    const fitting = engine.fitting ? engine.fitting(store.settings.displayId) : null;
+    const prepared = Object.assign({}, game);
+    if (!prepared.base && fitting && fitting.available) prepared.base = fitting.baseRes;
+    store.addGame(prepared);
     registerHotkeys();
     pushState();
     return snapshot();
@@ -176,29 +208,55 @@ function createActions(deps) {
     };
   };
 
-  const runningGames = async () => {
-    if (process.platform !== 'win32') {
-      return [{ name: 'Counter-Strike 2', exe: 'cs2.exe', path: null }];
-    }
-    const output = await execFileAsync('tasklist', ['/fo', 'csv', '/nh']);
-    if (!output) return [];
-    const exes = new Set();
-    output.split(/\r?\n/).forEach((line) => {
-      const match = line.match(/^"([^"]+)","(\d+)"/);
-      if (match) exes.add(match[1].toLowerCase());
-    });
+  const exeOwners = () => {
     const known = new Map();
     catalog.forEach((game) => game.exe.forEach((exe) => known.set(exe.toLowerCase(), game)));
     store.settings.games.forEach((game) => (game.exe || []).forEach((exe) => known.set(String(exe).toLowerCase(), game)));
+    return known;
+  };
 
-    const seen = new Set();
+  /** Любые приложения с окном: игры, лаунчеры, что угодно запущенное. */
+  const runningApps = async ({ force = false } = {}) => {
+    // Окна читаются из PowerShell (~120 мс), поэтому держим короткий кэш:
+    // переключение страниц не должно каждый раз опрашивать систему.
+    if (!force && runningCache.value.length && Date.now() - runningCache.at < 2500) return runningCache.value;
+    const known = exeOwners();
     const result = [];
-    exes.forEach((exe) => {
-      const game = known.get(exe);
-      if (!game || seen.has(game.id)) return;
-      seen.add(game.id);
-      result.push({ name: game.name, exe, path: null, id: game.id });
-    });
+    try {
+      const answer = await bridge.call('windows', {}, 8000);
+      (answer.apps || []).forEach((app) => {
+        const exe = String(app.process || '');
+        const game = known.get(exe.toLowerCase());
+        result.push({
+          name: game ? game.name : String(app.title || exe).split(' - ').pop().slice(0, 48),
+          windowTitle: app.title,
+          exe,
+          path: app.path || null,
+          pid: app.pid,
+          id: game ? game.id : null,
+          known: !!game,
+          inList: !!(game && store.settings.games.some((item) => item.id === game.id))
+        });
+      });
+    } catch (error) {
+      log('runningApps: ' + error.message);
+    }
+    runningCache.at = Date.now();
+    runningCache.value = result;
+    return result;
+  };
+
+  const runningGames = async () => {
+    const apps = await runningApps();
+    const games = apps.filter((app) => app.known);
+    return games.length ? games : apps.slice(0, 8);
+  };
+
+  const detectGames = async ({ force = false } = {}) => {
+    if (!force && detectedCache.value && Date.now() - detectedCache.at < 60000) return detectedCache.value;
+    const result = await detectInstalled(catalog, { log });
+    detectedCache = { at: Date.now(), value: result };
+    log('detect: найдено игр ' + result.found.length);
     return result;
   };
 
@@ -291,6 +349,9 @@ function createActions(deps) {
     removeGame,
     pickExe,
     runningGames,
+    runningApps,
+    detectGames,
+    previewStretch,
     setHotkey,
     registerHotkeys,
     applyStretch,
