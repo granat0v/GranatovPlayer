@@ -212,6 +212,33 @@
   transform: none;
 }
 
+.where {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.18);
+}
+.where__label {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.where__hint {
+  margin-top: -4px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.seg--sm button {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 10.5px;
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -88,6 +88,9 @@ function createActions(deps) {
       displayId: settings.displayId,
       baseRes,
       switchMode: settings.switchMode,
+      // Растяг рабочего стола — тот же видимый путь, что и кнопка «Проверить»:
+      // без него на панелях ноутбуков нажатие выглядит как «ничего не произошло».
+      desktopStretch: !!settings.stretchDesktop,
       forceMode,
       gameId: gameId || settings.activeGameId,
       reason
@@ -151,7 +154,14 @@ function createActions(deps) {
     if (hotkeyChanged || gamesHotkeysChanged) registerHotkeys();
 
     // Если растяг уже включён — сразу применяем новые настройки качества/дисплея.
-    if (engine.stretched && ('quality' in patchObject || 'baseRes' in patchObject || 'baseMode' in patchObject || 'displayId' in patchObject)) {
+    if (
+      engine.stretched &&
+      ('quality' in patchObject ||
+        'baseRes' in patchObject ||
+        'baseMode' in patchObject ||
+        'displayId' in patchObject ||
+        'stretchDesktop' in patchObject)
+    ) {
       await applyStretch({ gameId: engine.current ? engine.current.gameId : next.activeGameId, reason: engine.current ? engine.current.reason : 'manual' });
     }
 

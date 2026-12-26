@@ -78,10 +78,19 @@ try {
   await wait(page, () => document.getElementById('engineText').textContent === 'Растяг включён');
   check('пилюля состояния', await page.evaluate(() => document.getElementById('engineText').textContent), 'Растяг включён');
   check('превью растянуто', await page.evaluate(() => document.getElementById('preview').classList.contains('is-on')), true);
+  check('метод растяга', await page.evaluate(() => GS.state.method), 'mode-gpu');
 
   await page.click('#powerBtn');
   await wait(page, () => GS.state.stretched === false);
   check('кнопка выключена', await page.evaluate(() => document.getElementById('powerBtn').getAttribute('aria-pressed')), 'false');
+
+  check('растяг рабочего стола по умолчанию', await page.evaluate(() => GS.state.settings.stretchDesktop), true);
+  await page.click('#stretchWhere button[data-v="game"]');
+  await wait(page, () => document.querySelector('#stretchWhere button.is-active')?.dataset.v === 'game');
+  check('выбор «только игры»', await page.evaluate(() => GS.state.settings.stretchDesktop), false);
+  await page.click('#stretchWhere button[data-v="desktop"]');
+  await wait(page, () => document.querySelector('#stretchWhere button.is-active')?.dataset.v === 'desktop');
+  check('выбор вернулся на рабочий стол', await page.evaluate(() => GS.state.settings.stretchDesktop), true);
 
   console.log('меню:');
   await page.click('.nav-item[data-page="games"]');

@@ -33,6 +33,7 @@ const DEFAULTS = {
   quality: 'gpu',
   baseRes: '1280x960',
   baseMode: 'auto',
+  stretchDesktop: true,
   switchMode: false,
   modeOnToggle: true,
   displayId: 'auto',

@@ -218,6 +218,7 @@ class Engine {
     baseRes = '1280x960',
     switchMode = false,
     forceMode = false,
+    desktopStretch = false,
     gameId = null,
     reason = 'manual'
   } = {}) {
@@ -242,6 +243,7 @@ class Engine {
       fixedOutputPrev: typeof monitor.fixedOutput === 'number' ? monitor.fixedOutput : 0,
       modeSwitched: false,
       modePrev: null,
+      desktopStretch: !!desktopStretch,
       method: 'none',
       gameId,
       reason,
@@ -270,7 +272,12 @@ class Engine {
     /* Шаг 2. Панель не умеет масштабировать сигнал — меняем разрешение
        рабочего стола на 4:3 с режимом «растянуть». */
     let fallbackError = null;
-    const needsModeFallback = quality !== 'aspect' && (method === 'none' || forceMode || (switchMode && method !== 'gpu' && method !== 'gpu-temp'));
+    const needsModeFallback =
+      quality !== 'aspect' &&
+      (method === 'none' ||
+        forceMode ||
+        desktopStretch ||
+        (switchMode && method !== 'gpu' && method !== 'gpu-temp'));
     if (needsModeFallback) {
       const target = await this.stretchMode(monitor);
       if (target) {
@@ -281,6 +288,20 @@ class Engine {
           state.modeTarget = target;
           if (method === 'none') method = 'mode';
           else detail += '; mode=' + `${target.width}x${target.height}`;
+
+          /* В новом режиме ещё раз просим GPU-скейлер: растяжение будет
+             сглаженным (билинейным), а не «квадратами» панельного скейлера. */
+          try {
+            const again = await this.bridge.call('scaling', { monitor: monitor.id, mode: scalingName });
+            if (Array.isArray(again.monitors)) this.monitors = again.monitors;
+            if (again.ok && (again.method === 'gpu' || again.method === 'gpu-temp')) {
+              method = 'mode-gpu';
+              state.smooth = true;
+              detail += '; scale=gpu';
+            }
+          } catch (error) {
+            this.log('engine: повторный GPU-скейлинг не удался — ' + error.message);
+          }
         } else {
           fallbackError = switched.error;
           detail += '; mode=' + (switched.error || 'fail');
@@ -316,14 +337,30 @@ class Engine {
     /* Возвращаем разрешение и фиксированный вывод. */
     if (state.modeSwitched && state.modePrev && monitor.gdi) {
       try {
+        const restoreFixed = state.fixedOutputPrev === 1 ? 'stretch' : state.fixedOutputPrev === 2 ? 'center' : 'default';
         // Режим меняли вместе с фиксированным выводом — возвращаем оба поля.
         await this.bridge.call('setMode', {
           gdi: monitor.gdi,
           width: state.modePrev.width,
           height: state.modePrev.height,
           refresh: state.modePrev.refresh || 0,
-          fixedOutput: state.fixedOutputPrev === 1 ? 'stretch' : state.fixedOutputPrev === 2 ? 'center' : 'default'
+          fixedOutput: restoreFixed
         });
+
+        /* Проверяем результат: если драйвер не вернул разрешение, рабочий стол
+           останется растянутым и будет выглядеть «пиксельным». Тогда принудительно
+           возвращаем нативное разрешение панели. */
+        const now = await this.currentMode(monitor);
+        if (now && (now.width !== state.modePrev.width || now.height !== state.modePrev.height)) {
+          await this.bridge.call('setMode', {
+            gdi: monitor.gdi,
+            width: monitor.nativeWidth || state.modePrev.width,
+            height: monitor.nativeHeight || state.modePrev.height,
+            refresh: 0,
+            fixedOutput: restoreFixed
+          });
+          this.log('engine: разрешение вернул принудительно на нативное');
+        }
       } catch (error) {
         this.log('engine: не вернул разрешение: ' + error.message);
       }

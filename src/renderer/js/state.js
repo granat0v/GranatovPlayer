@@ -21,6 +21,7 @@
     quality: 'gpu',
     baseRes: '1280x960',
     baseMode: 'auto',
+    stretchDesktop: true,
     switchMode: false,
     modeOnToggle: true,
     displayId: 'auto',
@@ -141,6 +142,7 @@
           panel: 'панель',
           'panel-default': 'панель',
           mode: 'режим 4:3',
+          'mode-gpu': '4:3 + GPU',
           none: '—'
         }[method] || '—'
       );
@@ -153,6 +155,7 @@
           panel: 'фиксированный вывод панели',
           'panel-default': 'фиксированный вывод панели',
           mode: 'смена разрешения с растягом',
+          'mode-gpu': 'режим 4:3 + GPU-сглаживание',
           none: 'не применено'
         }[method] || '—'
       );

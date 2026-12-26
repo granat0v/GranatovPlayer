@@ -142,7 +142,8 @@
     'games:pick-exe': () => ({ name: 'RobRun', exe: 'RobRun.exe', path: 'C:\\Games\\RobRun\\RobRun.exe', id: 'custom-robrun', letters: 'RR', accent: 'orange', base: '1280x960', custom: true }),
     'stretch:set': (on) => {
       mock.stretched = !!on;
-      mock.method = on ? 'panel' : null;
+      const desktop = mock.settings().stretchDesktop !== false;
+      mock.method = on ? (desktop ? 'mode-gpu' : 'panel') : null;
       mock.monitors = mock.monitors.map((monitor) => ({ ...monitor, scaling: on ? 'stretch' : 'aspectratio' }));
       setTimeout(() => emitLocal('engine:state', mock.snapshot()), 30);
       return { ok: true, stretched: mock.stretched, monitors: mock.monitors, method: mock.method };

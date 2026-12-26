@@ -215,7 +215,15 @@
       const snap = await api.state();
       applySnapshot(snap);
       refresh();
-      GS.ui.toast(GS.state.stretched ? 'Растяг включён' : 'Растяг выключен', GS.state.stretched ? 'ok' : 'info');
+      const smooth = GS.state.method === 'mode' || GS.state.method === 'mode-gpu';
+      GS.ui.toast(
+        GS.state.stretched
+          ? smooth
+            ? 'Растяг включён: 4:3 растянуто на весь экран'
+            : 'Растяг включён — сработает, когда игра выйдет в полноэкранном 4:3'
+          : 'Растяг выключен, рабочий стол вернулся в обычный режим',
+        GS.state.stretched ? 'ok' : 'info'
+      );
     } catch (error) {
       GS.state.lastError = error.message;
       GS.ui.toast(error.message, 'err');
@@ -377,6 +385,15 @@
       void power.offsetWidth;
       power.classList.add('power--pulse');
       toggleStretch();
+    });
+
+    $('stretchWhere').addEventListener('click', (event) => {
+      const btn = event.target.closest('button');
+      if (!btn) return;
+      const desktop = btn.dataset.v === 'desktop';
+      GS.state.settings.stretchDesktop = desktop;
+      patch({ stretchDesktop: desktop });
+      GS.ui.toast(desktop ? 'Растяг будет виден и на рабочем столе' : 'Растяг только внутри игр', 'info');
     });
 
     $('btnTestStretch').addEventListener('click', previewStretch);

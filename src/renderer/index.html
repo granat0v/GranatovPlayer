@@ -142,6 +142,15 @@
                   </button>
                 </div>
 
+                <div class="where">
+                  <span class="where__label">Растягивать</span>
+                  <div class="seg seg--sm" id="stretchWhere">
+                    <button data-v="desktop">рабочий стол и игры</button>
+                    <button data-v="game">только игры</button>
+                  </div>
+                </div>
+                <p class="where__hint" id="stretchWhereHint">Рабочий стол → 4:3, верну при выключении.</p>
+
                 <dl class="stats">
                   <div class="stats__item">
                     <dt>Дисплей</dt>
@@ -529,11 +538,11 @@
                 </ul>
               </div>
               <div class="card" style="--i:2">
-                <div class="card__head"><h2>Что нового</h2><span class="tag tag--accent">1.1.0</span></div>
+                <div class="card__head"><h2>Что нового</h2><span class="tag tag--accent">1.1.1</span></div>
                 <ul class="steps">
-                  <li>Исправлена ошибка 87: растяг на панелях ноутбуков через DEVMODE</li>
-                  <li>Автопоиск игр в Steam, Epic и установленных программах</li>
-                  <li>Показ любых запущенных окон, автоподгонка под экран, новая анимация меню</li>
+                  <li>Кнопка растяга работает как «Проверить»: режим применяется и виден сразу</li>
+                  <li>Выбор «рабочий стол и игры» / «только игры» — без неожиданной смены разрешения</li>
+                  <li>После смены режима включается GPU-сглаживание, разрешение гарантированно возвращается</li>
                 </ul>
               </div>
             </div>

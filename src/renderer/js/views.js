@@ -93,6 +93,17 @@
         ? 'Игра в фокусе — жмите бинд'
         : 'Жду бинда';
 
+    const desktop = !!settings.stretchDesktop;
+    document.querySelectorAll('#stretchWhere button').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.v === (desktop ? 'desktop' : 'game'));
+    });
+    const whereHint = $('stretchWhereHint');
+    if (whereHint) {
+      whereHint.textContent = desktop
+        ? 'Рабочий стол → 4:3, верну при выключении.'
+        : 'Рабочий стол не трогаю — растяг только в игре.';
+    }
+
     const caps = document.querySelector('#heroBind .bind-pill__caps');
     if (caps) caps.innerHTML = GS.ui.keysHTML(settings.hotkey, 'sm');
 
