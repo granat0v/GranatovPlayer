@@ -91,7 +91,18 @@ const bootstrap = async () => {
   hotkeys = new HotkeyManager({ store, log, emit });
   overlay = new Overlay({ log });
 
-  actions = createActions({ store, engine, bridge, hotkeys, log, emit, overlay, showMain, getWindow: () => win });
+  actions = createActions({
+    store,
+    engine,
+    bridge,
+    hotkeys,
+    log,
+    emit,
+    overlay,
+    showMain,
+    getWindow: () => win,
+    onState: () => trayApi && trayApi.refresh()
+  });
   watcher = new Watcher({ bridge, store, engine, log, emit, actions });
   actions.attachWatcher(watcher);
 

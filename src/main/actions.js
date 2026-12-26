@@ -17,7 +17,7 @@ const execFileAsync = (file, args) =>
   });
 
 function createActions(deps) {
-  const { store, engine, bridge, hotkeys, log, emit, getWindow, overlay, showMain } = deps;
+  const { store, engine, bridge, hotkeys, log, emit, getWindow, overlay, showMain, onState } = deps;
   let watcher = null;
   let lastError = null;
 
@@ -44,7 +44,10 @@ function createActions(deps) {
 
   const broadcast = (channel, payload) => emit(channel, payload);
 
-  const pushState = () => broadcast('engine:state', snapshot());
+  const pushState = () => {
+    broadcast('engine:state', snapshot());
+    if (onState) onState();
+  };
 
   /* ─────────── Бинды ─────────── */
   const registerHotkeys = () => {

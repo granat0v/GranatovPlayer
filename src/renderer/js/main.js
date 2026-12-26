@@ -302,6 +302,17 @@
     });
     $('#heroGame').addEventListener('click', () => views.setPage('games'));
     $('#btnOpenGames').addEventListener('click', () => views.setPage('games'));
+    $('#btnTestStretch').addEventListener('click', async () => {
+      if (GS.state.stretched) {
+        toast('Растяг уже включён — выключите биндом, чтобы сравнить', 'info', 2600);
+        return;
+      }
+      toast('Включаю растяг на 2 секунды…', 'info', 2000);
+      await actions.toggleStretch(true);
+      await GS.ui.sleep(2000);
+      await actions.toggleStretch(false);
+      toast('Если картинка на секунду растянулась — движок работает', 'ok', 3200);
+    });
     $('#btnAddGame').addEventListener('click', () => actions.pickGame());
     $('#btnDetect').addEventListener('click', () => actions.detectGames());
     $('#btnRecordBind').addEventListener('click', () => actions.recordBind(null));
