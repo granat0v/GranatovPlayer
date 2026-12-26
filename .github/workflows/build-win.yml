@@ -69,6 +69,8 @@ jobs:
           path: |
             dist/*.exe
             dist/*.blockmap
+            build-smoke.txt
+            bridge-selftest.txt
           if-no-files-found: error
 
       # Запуск собранного приложения на чистой Windows: если процесс умирает
@@ -92,15 +94,8 @@ jobs:
           }
           if (Test-Path (Join-Path $ud "settings.json")) { $lines += "settings.json создан" }
           Set-Content -Path build-smoke.txt -Value $lines -Encoding UTF8
+          Write-Output ($lines -join "`n")
           Get-Process grtvSprain -ErrorAction SilentlyContinue | Stop-Process -Force
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f build-smoke.txt
-          git diff --cached --quiet
-          if ($LASTEXITCODE -ne 0) {
-            git commit -m "ci: результат самотеста приложения"
-            git push
-          }
           if (-not $alive) { Write-Error 'приложение завершилось само'; exit 1 }
           if (-not (Select-String -Path $mlog -Pattern 'движок готов' -Quiet)) {
             Write-Error 'движок не дошёл до готовности'
