@@ -1,0 +1,9 @@
+{
+  "page": "stretch",
+  "stretched": true,
+  "theme": "midnight",
+  "games": 20,
+  "keys": "F8",
+  "previewOn": true,
+  "pill": "Растяг активен"
+}

@@ -1,0 +1,28 @@
+{
+  "name": "grtvsprain",
+  "productName": "grtvSprain",
+  "version": "1.0.0",
+  "description": "grtvSprain — растяжение изображения в играх по бинду: GPU-стретч без мыла, профили под каждую игру",
+  "main": "src/main/main.js",
+  "author": "Granatov",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "postinstall": "node scripts/copy-fonts.mjs",
+    "check": "node scripts/check.mjs",
+    "icon": "node scripts/make-icon.mjs",
+    "shots": "node scripts/screenshots.mjs",
+    "pack:win": "electron-builder --win dir",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "@fontsource/golos-text": "^5.2.5",
+    "@fontsource/jetbrains-mono": "^5.2.5"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "puppeteer-core": "^26.3.0"
+  }
+}

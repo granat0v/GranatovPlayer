@@ -1,0 +1,51 @@
+appId: ru.granatov.grtvsprain
+productName: grtvSprain
+copyright: © 2026 Granatov
+
+directories:
+  output: dist
+  buildResources: assets
+
+compression: normal
+
+# asar отключён намеренно: приложение отдаётся обычным каталогом resources/app,
+# так проще диагностировать проблемы на чужой машине (нет слоя упаковки).
+asar: false
+
+files:
+  - package.json
+  - src/**/*
+  - assets/icon.png
+  - "!scripts{,/**/*}"
+  - "!screenshots{,/**/*}"
+  - "!dist{,/**/*}"
+  - "!*.md"
+  - "!.github{,/**/*}"
+
+win:
+  icon: assets/icon.png
+  executableName: grtvSprain
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: grtvSprain-${version}-setup.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: grtvSprain
+  installerIcon: assets/icon.png
+  uninstallerIcon: assets/icon.png
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  artifactName: grtvSprain-${version}-setup.${ext}
+
+publish:
+  provider: github
+  owner: granat0v
+  repo: GranatovPlayer

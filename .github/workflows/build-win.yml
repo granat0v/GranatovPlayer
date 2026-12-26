@@ -1,0 +1,126 @@
+name: build-win
+
+on:
+  push:
+    branches: [arena/15d6cc7f-granatovplayer]
+    paths-ignore:
+      - 'screenshots/**'
+      - '*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Зависимости
+        run: npm ci
+
+      - name: Проверка синтаксиса
+        run: npm run check
+
+      # Мост к Windows Display API: компилируем C#, проверяем раскладку структур
+      # (PATH_INFO = 72 Б, MODE_INFO = 64 Б) и чтение дисплеев/фокуса.
+      - name: Самотест моста дисплея
+        shell: pwsh
+        run: |
+          $raw = & powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File src\main\display-bridge.ps1 -SelfTest
+          $raw | Out-File bridge-selftest.txt -Encoding utf8
+          $raw | Write-Output
+          $json = ($raw | Where-Object { $_ -match '^\{' } | Select-Object -First 1)
+          if (-not $json) { Write-Error 'мост не вернул JSON'; exit 1 }
+          $data = $json | ConvertFrom-Json
+          if ($data.layout -ne 0) { Write-Error "раскладка структур неверна: $($data.struct)"; exit 1 }
+          if (-not $data.ok) { Write-Error 'мост сообщил об ошибке'; exit 1 }
+          Write-Output "структуры: $($data.struct); дисплеев: $($data.monitors.Count)"
+
+      - name: Сборка установщика
+        shell: pwsh
+        run: |
+          npm run dist:win *>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Лог падения в репозиторий
+        if: failure()
+        shell: bash
+        run: |
+          if [ ! -f build.log ]; then exit 0; fi
+          cp build.log build-error.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f build-error.log
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "ci: лог падения сборки"
+          git push
+
+      - name: Артефакт сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: grtvsprain-win
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+          if-no-files-found: error
+
+      # Запуск собранного приложения на чистой Windows: если процесс умирает
+      # или в логе нет строки о готовности движка — шаг падает.
+      - name: Самотест приложения
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "dist\win-unpacked\grtvSprain.exe"
+          $ud = Join-Path $env:APPDATA "grtvSprain"
+          $lines = @("=== smoke $(Get-Date -Format o) ===", "exe: $exe")
+          $p = Start-Process -FilePath $exe -ArgumentList '--hidden' -PassThru
+          Start-Sleep -Seconds 18
+          $alive = -not $p.HasExited
+          $lines += "alive=$alive exit=$(if ($alive) { 'running' } else { $p.ExitCode })"
+          $mlog = Join-Path $ud "logs\main.log"
+          if (Test-Path $mlog) {
+            $lines += "--- main.log ---"
+            $lines += (Get-Content $mlog -Raw)
+          } else {
+            $lines += "main.log не создан"
+          }
+          if (Test-Path (Join-Path $ud "settings.json")) { $lines += "settings.json создан" }
+          Set-Content -Path build-smoke.txt -Value $lines -Encoding UTF8
+          Get-Process grtvSprain -ErrorAction SilentlyContinue | Stop-Process -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f build-smoke.txt
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "ci: результат самотеста приложения"
+            git push
+          }
+          if (-not $alive) { Write-Error 'приложение завершилось само'; exit 1 }
+          if (-not (Select-String -Path $mlog -Pattern 'движок готов' -Quiet)) {
+            Write-Error 'движок не дошёл до готовности'
+            exit 1
+          }
+
+      - name: Установщик в релиз
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          EXE=$(ls dist/*.exe | head -1)
+          BLOCKMAP=$(ls dist/*.blockmap 2>/dev/null | head -1)
+          ASSETS=("$EXE")
+          if [ -n "$BLOCKMAP" ]; then ASSETS+=("$BLOCKMAP"); fi
+          echo "Артефакт: $EXE (v$VER)"
+          gh release create "v$VER" "${ASSETS[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "grtvSprain $VER" \
+            --notes "Установщик grtvSprain для Windows x64. Растяг по бинду: GPU-стретч без двойного размытия, профили под игры, плашка поверх игры." \
+          || gh release upload "v$VER" "${ASSETS[@]}" --clobber --repo "$GITHUB_REPOSITORY"
