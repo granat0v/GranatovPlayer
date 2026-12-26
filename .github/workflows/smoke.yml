@@ -1,0 +1,12 @@
+name: smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/15d6cc7f-granatovplayer]
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet --version
+      - run: echo ok
