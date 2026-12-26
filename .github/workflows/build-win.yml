@@ -45,6 +45,15 @@ jobs:
           if (-not $data.ok) { Write-Error 'мост сообщил об ошибке'; exit 1 }
           Write-Output "структуры: $($data.struct); дисплеев: $($data.monitors.Count)"
 
+      # Диагностика моста доступна даже если самотест упал: артефакт со stdout.
+      - name: Лог самотеста моста
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bridge-selftest
+          path: bridge-selftest.txt
+          if-no-files-found: ignore
+
       - name: Сборка установщика
         shell: pwsh
         run: |
