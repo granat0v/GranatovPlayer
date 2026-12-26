@@ -118,9 +118,11 @@ jobs:
           ASSETS=("$EXE")
           if [ -n "$BLOCKMAP" ]; then ASSETS+=("$BLOCKMAP"); fi
           echo "Артефакт: $EXE (v$VER)"
-          gh release create "v$VER" "${ASSETS[@]}" \
+          # Отдельный тег на каждое приложение: у grtvSprain свой релиз,
+          # а не общий с другими сборками репозитория.
+          gh release create "grtvsprain-v$VER" "${ASSETS[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "grtvSprain $VER" \
             --notes "Установщик grtvSprain для Windows x64. Растяг по бинду: GPU-стретч без двойного размытия, профили под игры, плашка поверх игры." \
-          || gh release upload "v$VER" "${ASSETS[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          || gh release upload "grtvsprain-v$VER" "${ASSETS[@]}" --clobber --repo "$GITHUB_REPOSITORY"

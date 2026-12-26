@@ -251,6 +251,7 @@
 .hero__right {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 12px;
 }
 .preview {
@@ -265,7 +266,7 @@
 .preview__monitor {
   position: relative;
   width: 100%;
-  max-width: 470px;
+  max-width: 520px;
   margin: 0 auto;
   border-radius: 12px;
   padding: 7px;
@@ -394,6 +395,7 @@
 }
 
 .stats {
+  margin-top: 2px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   border-radius: 14px;

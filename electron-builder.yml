@@ -6,7 +6,12 @@ directories:
   output: dist
   buildResources: assets
 
-compression: normal
+compression: maximum
+
+# В сборку идут только русская и английская локали Electron — минус ~10 МБ.
+electronLanguages:
+  - ru
+  - en-US
 
 # asar отключён намеренно: приложение отдаётся обычным каталогом resources/app,
 # так проще диагностировать проблемы на чужой машине (нет слоя упаковки).
