@@ -381,6 +381,21 @@ public static class GrtvDisplay
         return info.szDevice;
     }
 
+    /* Если DisplayConfigGetDeviceInfo не отдал GDI-имя, подбираем его по
+       текущему разрешению: без имени не работают ChangeDisplaySettingsEx
+       и панельный путь, то есть весь растяг. */
+    private static string GuessGdi(int width, int height, string primaryGdi)
+    {
+        for (int i = 1; i <= 6; i++)
+        {
+            string name = "\\\\.\\DISPLAY" + i;
+            DEVMODE mode;
+            if (!TryReadMode(name, ENUM_CURRENT_SETTINGS, out mode)) continue;
+            if (mode.dmPelsWidth == width && mode.dmPelsHeight == height) return name;
+        }
+        return primaryGdi;
+    }
+
     private static bool Query(out PATH_INFO[] paths, out MODE_INFO[] modes)
     {
         paths = new PATH_INFO[0];
@@ -424,6 +439,7 @@ public static class GrtvDisplay
         if (!Query(out paths, out modes)) return list;
 
         string primaryGdi = PrimaryGdi();
+        if (String.IsNullOrEmpty(primaryGdi)) primaryGdi = "\\\\.\\DISPLAY1";
         for (int i = 0; i < paths.Length; i++)
         {
             PATH_INFO path = paths[i];
@@ -452,7 +468,7 @@ public static class GrtvDisplay
             dto.internalPanel = tgtErr == 0 && tgt.outputTechnology == OUTPUT_TECHNOLOGY_INTERNAL;
             dto.scaling = ScalingName(path.targetInfo.scaling);
             dto.active = true;
-            dto.primary = !String.IsNullOrEmpty(primaryGdi) && String.Equals(dto.gdi, primaryGdi, StringComparison.OrdinalIgnoreCase);
+            dto.primary = false;
 
             if (path.sourceInfo.modeInfoIdx != MODE_IDX_INVALID && path.sourceInfo.modeInfoIdx < modes.Length)
             {
@@ -485,6 +501,8 @@ public static class GrtvDisplay
                 DEVMODE current;
                 if (TryReadMode(dto.gdi, ENUM_CURRENT_SETTINGS, out current)) dto.fixedOutput = current.dmDisplayFixedOutput;
             }
+            if (String.IsNullOrEmpty(dto.gdi)) dto.gdi = GuessGdi(dto.width, dto.height, primaryGdi);
+            dto.primary = !String.IsNullOrEmpty(dto.gdi) && String.Equals(dto.gdi, primaryGdi, StringComparison.OrdinalIgnoreCase);
             if (dto.nativeWidth == 0) dto.nativeWidth = dto.width;
             if (dto.nativeHeight == 0) dto.nativeHeight = dto.height;
             list.Add(dto);
