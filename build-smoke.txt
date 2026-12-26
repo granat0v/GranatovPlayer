@@ -1,0 +1,11 @@
+=== smoke 2026-12-26T07:41:49.0510378+00:00 ===
+exe: D:\a\GranatovPlayer\GranatovPlayer\dist\win-unpacked\grtvSprain.exe
+alive=True exit=running
+--- main.log ---
+2026-12-26T07:41:49.219Z --- запуск grtvSprain 1.0.0 ---
+2026-12-26T07:41:49.232Z bridge: запущен
+2026-12-26T07:41:49.233Z ipc зарегистрирован
+2026-12-26T07:41:50.155Z движок готов: дисплеев 1, растяг выключен
+2026-12-26T07:41:50.209Z окно показано
+
+settings.json создан
