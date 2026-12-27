@@ -571,11 +571,11 @@ pub fn swatches(ui: &mut Ui, percent: u32, height: f32) {
     ];
     let width = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
-    let caption = 13.0;
-    let row = ((height - caption - 6.0) / 2.0).max(8.0);
-    let cell = (width - 5.0 * 4.0) / 6.0;
+    let gutter = 30.0;
+    let row = ((height - 5.0) / 2.0).max(8.0);
+    let cell = (width - gutter - 5.0 * 4.0) / 6.0;
     for (index, sample) in samples.iter().enumerate() {
-        let left = rect.left() + index as f32 * (cell + 4.0);
+        let left = rect.left() + gutter + index as f32 * (cell + 4.0);
         let top = egui::Rect::from_min_size(egui::pos2(left, rect.top()), Vec2::new(cell, row));
         let bottom = egui::Rect::from_min_size(
             egui::pos2(left, rect.top() + row + 4.0),
@@ -585,24 +585,19 @@ pub fn swatches(ui: &mut Ui, percent: u32, height: f32) {
         ui.painter()
             .rect_filled(bottom, Rounding::same(4.0), boost(*sample, percent));
     }
-    let baseline = rect.bottom() - caption / 2.0;
     ui.painter().text(
-        egui::pos2(rect.left(), baseline),
+        egui::pos2(rect.left(), rect.top() + row / 2.0),
         Align2::LEFT_CENTER,
-        "как есть",
+        "до",
         FontId::new(9.0, FontFamily::Proportional),
         FAINT,
     );
     ui.painter().text(
-        egui::pos2(rect.right(), baseline),
-        Align2::RIGHT_CENTER,
-        if percent == 100 {
-            "без изменений".to_string()
-        } else {
-            format!("{percent} %")
-        },
+        egui::pos2(rect.left(), rect.top() + row + 4.0 + row / 2.0),
+        Align2::LEFT_CENTER,
+        "после",
         FontId::new(9.0, FontFamily::Proportional),
-        FAINT,
+        if percent == 100 { FAINT } else { ACCENT_TEXT },
     );
 }
 
@@ -613,6 +608,23 @@ pub fn boost(color: Color32, percent: u32) -> Color32 {
         (scaled * 255.0).round().clamp(0.0, 255.0) as u8
     };
     Color32::from_rgb(channel(color.r()), channel(color.g()), channel(color.b()))
+}
+
+/// Насколько выросла цветность на типичном насыщенном цвете.
+///
+/// Считается той же кривой, что уходит в гамма-таблицу: удобно показать
+/// «+17 % цветности» вместо абстрактных процентов.
+pub fn chroma_gain(percent: u32) -> i32 {
+    let sample = Color32::from_rgb(208, 74, 74);
+    let chroma = |color: Color32| -> i32 {
+        let channels = [color.r(), color.g(), color.b()];
+        let max = channels.iter().copied().max().unwrap_or(0) as i32;
+        let min = channels.iter().copied().min().unwrap_or(0) as i32;
+        max - min
+    };
+    let before = chroma(sample).max(1);
+    let after = chroma(boost(sample, percent));
+    ((after - before) as f32 / before as f32 * 100.0).round() as i32
 }
 
 /// Строка факта: микроподпись, значение и пояснение.

@@ -118,6 +118,12 @@ fn rail(app: &mut App, ctx: &egui::Context) {
             ));
             ui.horizontal(|ui| {
                 ui.label(t::micro("Библиотека"));
+                ui.add_space(2.0);
+                ui.label(
+                    RichText::new(format!("{found}/{total}"))
+                        .size(9.5)
+                        .color(t::FAINT),
+                );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let label = if app.scanning { "ищу…" } else { "найти" };
                     if t::mini_button(ui, label)
@@ -126,12 +132,6 @@ fn rail(app: &mut App, ctx: &egui::Context) {
                     {
                         rescan = true;
                     }
-                    ui.add_space(4.0);
-                    ui.label(
-                        RichText::new(format!("{found}/{total}"))
-                            .size(9.5)
-                            .color(t::FAINT),
-                    );
                 });
             });
             ui.add_space(8.0);
@@ -327,6 +327,8 @@ fn hero(app: &mut App, ui: &mut Ui) {
             if t::primary_button(ui, label, true).clicked() {
                 toggle = true;
             }
+            ui.add_space(8.0);
+            t::kbd(ui, &app.hotkey_label());
             ui.add_space(10.0);
             if let Some(process) = &unknown {
                 if t::ghost_button(ui, "+ окно")
@@ -442,10 +444,22 @@ fn color_section(app: &mut App, ui: &mut Ui) {
             });
             ui.add_space(10.0);
             ui.vertical(|ui| {
-                ui.add_space(8.0);
+                ui.add_space(6.0);
+                let gain = t::chroma_gain(saturation);
+                let text = if gain == 0 {
+                    "как есть".to_string()
+                } else {
+                    format!("цветность {gain:+} %")
+                };
+                ui.label(
+                    RichText::new(text)
+                        .size(10.5)
+                        .color(if gain == 0 { t::FAINT } else { t::ACCENT_TEXT }),
+                );
+                ui.add_space(2.0);
                 ui.label(
                     RichText::new("насыщенность ярких цветов")
-                        .size(10.5)
+                        .size(10.0)
                         .color(t::FAINT),
                 );
             });
