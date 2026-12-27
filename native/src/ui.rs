@@ -342,9 +342,8 @@ fn header(app: &mut App, ui: &mut Ui) {
                 t::chip(ui, "найдена", t::Tone::Neutral);
             }
             if let Some(process) = &unknown_foreground {
-                let label = format!("добавить {process}");
-                if t::mini_button(ui, &label)
-                    .on_hover_text("Сделать профиль из активного окна")
+                if t::mini_button(ui, "+ окно")
+                    .on_hover_text(format!("Добавить профиль для {process}"))
                     .clicked()
                 {
                     add_foreground = true;
