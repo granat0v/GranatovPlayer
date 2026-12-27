@@ -155,7 +155,7 @@ pub fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
         .fill(SURFACE)
         .stroke(hair())
         .rounding(Rounding::same(RADIUS))
-        .inner_margin(egui::Margin::symmetric(16.0, 14.0))
+        .inner_margin(egui::Margin::symmetric(16.0, 13.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui);

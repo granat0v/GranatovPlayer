@@ -1,6 +1,6 @@
 [package]
 name = "grtvsprain"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 description = "grtvSprain — растяг 4:3 в играх и цветокор, нативная версия на Rust"
 license = "MIT"

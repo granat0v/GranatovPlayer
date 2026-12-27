@@ -275,7 +275,7 @@ fn game_row(
             egui::Align2::RIGHT_CENTER,
             format!("{saturation}"),
             FontId::new(10.5, egui::FontFamily::Monospace),
-            Color32::from_rgb(140, 158, 210),
+            t::DIM,
         );
     }
     response
@@ -294,7 +294,7 @@ fn main_panel(app: &mut App, ctx: &egui::Context) {
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     header(app, ui);
-                    ui.add_space(10.0);
+                    ui.add_space(8.0);
                     control_card(app, ui);
                     ui.add_space(8.0);
                     color_card(app, ui);
@@ -423,9 +423,14 @@ fn stat(ui: &mut Ui, width: f32, label: &str, value: &str, note: &str) {
 }
 
 fn divider(ui: &mut Ui) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(1.0, 34.0), Sense::hover());
-    ui.painter().rect_filled(rect, egui::Rounding::same(0.0), t::HAIRLINE);
-    ui.add_space(10.0);
+    ui.add_space(12.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(1.0, 32.0), Sense::hover());
+    ui.painter().vline(
+        rect.center().x,
+        rect.y_range(),
+        Stroke::new(1.0, Color32::from_rgb(28, 31, 37)),
+    );
+    ui.add_space(12.0);
 }
 
 fn power_button(ui: &mut Ui, on: bool, anim: f32) -> egui::Response {
@@ -533,12 +538,12 @@ fn color_card(app: &mut App, ui: &mut Ui) {
         }
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            t::curve_plot(ui, saturation, Vec2::new(128.0, 64.0));
+            t::curve_plot(ui, saturation, Vec2::new(126.0, 60.0));
             ui.add_space(14.0);
             ui.vertical(|ui| {
                 let width = ui.available_width();
                 ui.set_width(width);
-                t::swatches(ui, saturation, 64.0);
+                t::swatches(ui, saturation, 60.0);
             });
         });
         ui.add_space(8.0);
