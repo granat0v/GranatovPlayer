@@ -140,16 +140,23 @@ impl Engine {
         attempts.extend(spares);
 
         let mut chosen = base;
+        let mut method = "режим 4:3 + растянутый вывод";
         let mut last_error = String::new();
         let mut applied = false;
-        for attempt in attempts {
-            match sys::set_mode(&monitor.device, attempt.0, attempt.1, monitor.refresh, DMDFO_STRETCH) {
-                Ok(()) => {
-                    chosen = attempt;
-                    applied = true;
-                    break;
+        'outer: for attempt in attempts {
+            for (fixed, label) in [
+                (DMDFO_STRETCH, "режим 4:3 + растянутый вывод"),
+                (DMDFO_DEFAULT, "режим 4:3, растяжение на драйвере"),
+            ] {
+                match sys::set_mode(&monitor.device, attempt.0, attempt.1, monitor.refresh, fixed) {
+                    Ok(()) => {
+                        chosen = attempt;
+                        method = label;
+                        applied = true;
+                        break 'outer;
+                    }
+                    Err(err) => last_error = err,
                 }
-                Err(err) => last_error = err,
             }
         }
         if !applied {
@@ -159,7 +166,7 @@ impl Engine {
         self.refresh();
         self.set_gamma(saturation);
         let applied = Applied {
-            method: "режим 4:3 + растянутый вывод".to_string(),
+            method: method.to_string(),
             from,
             to: format!("{}×{}", chosen.0, chosen.1),
             device: monitor.device,
