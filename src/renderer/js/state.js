@@ -52,7 +52,7 @@
     foreground: { process: null, title: null },
     runningApps: [],
     detected: null,
-    version: '1.1.4',
+    version: '1.1.5',
     platform: 'win32',
     info: null,
     lastError: null

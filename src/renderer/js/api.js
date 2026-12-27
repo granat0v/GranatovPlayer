@@ -98,10 +98,10 @@
         colorOk: true,
         runningApps: this.runningApps,
         foreground: this.foreground,
-        version: '1.1.4',
+        version: '1.1.5',
         platform: 'win32',
         info: {
-          version: '1.1.4',
+          version: '1.1.5',
           electron: '45.8.2 (preview)',
           osVersion: 'Windows 11 24H2',
           packaged: false,
@@ -188,7 +188,7 @@
       return mock.snapshot();
     },
     'app:info': () => mock.snapshot().info,
-    'app:check-update': () => ({ ok: true, latest: '1.1.4', hasUpdate: false }),
+    'app:check-update': () => ({ ok: true, latest: '1.1.5', hasUpdate: false }),
     'app:open-external': () => true,
     'window:action': () => true
   };

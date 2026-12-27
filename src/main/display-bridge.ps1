@@ -756,18 +756,33 @@ public static class GrtvDisplay
         return (ushort)Math.Round(value * 65535.0);
     }
 
-    /* S-кривая, симметричная относительно середины: чёрное и белое остаются на
-       месте, средняя яркость не меняется — поэтому эффект читается как «сочнее»
-       или «бледнее», а не как затемнение. Сила задаётся от -1 до 1. */
+    /* Насыщенность ярких цветов без выкрашивания теней.
+       Выше 100 % добавляем усиление, которое растёт вместе с яркостью канала:
+       насыщенные и светлые цвета расходятся сильнее, тени (ниже ~0.2) остаются
+       нетронутыми, чёрное и белое держатся на месте. Серая шкала при этом
+       поднимается всего на пару процентов — картинка не «мылится».
+       Ниже 100 % — симметричное выцветание, тоже без провала в чёрное. */
     private static ushort[] BuildRamp(ushort[] original, int percent)
     {
         double strength = (percent - 100) / 100.0;
+        double boost = 1.8 * strength;
         ushort[] ramp = new ushort[768];
         for (int i = 0; i < 768; i++)
         {
             double baseValue = original != null ? original[i] / 65535.0 : (i % 256) / 255.0;
-            double smooth = baseValue * baseValue * (3.0 - 2.0 * baseValue);
-            ramp[i] = RampValue(baseValue + strength * (smooth - baseValue));
+            double value;
+            if (strength >= 0)
+            {
+                double v2 = baseValue * baseValue;
+                double gain = v2 * v2 * baseValue * (1.0 - baseValue); // v^5 * (1 - v)
+                value = baseValue + boost * gain;
+            }
+            else
+            {
+                double soft = baseValue * baseValue * (3.0 - 2.0 * baseValue);
+                value = baseValue + strength * (soft - baseValue);
+            }
+            ramp[i] = RampValue(value);
         }
         return ramp;
     }

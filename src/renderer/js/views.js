@@ -179,14 +179,14 @@
     }
     {
       // Живое превью цветокора: та же логика, что и у гамма-таблицы, но в CSS.
-      const value = sat < 100 ? 0.3 + 0.7 * (sat / 100) : sat > 100 ? 1 + 0.9 * ((sat - 100) / 100) : 1;
+      const value = sat < 100 ? 0.4 + 0.6 * (sat / 100) : sat > 100 ? 1 + 0.8 * ((sat - 100) / 100) : 1;
       preview.style.setProperty('--sat', sat === 100 ? 'none' : `saturate(${value.toFixed(2)})`);
     }
     const satHint = $('satHint');
     if (satHint) {
       satHint.textContent = GS.state.colorOk === false
         ? 'Драйвер не отдаёт гамма-таблицу дисплея. Растяг работает без цветокора.'
-        : 'Только для этой игры: включается, когда она в фокусе, и снимается при выходе. Рабочий стол и другие окна остаются как есть.';
+        : 'Поднимает насыщенность ярких цветов: тени и чёрное не трогаются, серое не мылится. Только для этой игры — включается, когда она в фокусе.';
     }
 
     if (!document.body.classList.contains('is-rendering')) {
@@ -437,7 +437,7 @@
 
   const renderAbout = () => {
     const info = GS.state.info || {};
-    $('aboutVer').textContent = info.version || GS.state.version || '1.1.4';
+    $('aboutVer').textContent = info.version || GS.state.version || '1.1.5';
     $('factElectron').textContent = String(info.electron || (GS.api.versions && GS.api.versions.electron) || '—').replace(' (preview)', '');
     $('factOs').textContent = info.osVersion || (GS.api.platform === 'win32' ? 'Windows' : GS.api.platform);
   };
