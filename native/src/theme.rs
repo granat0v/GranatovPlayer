@@ -486,7 +486,7 @@ pub fn curve_plot(ui: &mut Ui, percent: u32, size: Vec2) {
             egui::pos2(inner.left(), inner.bottom()),
             egui::pos2(inner.right(), inner.top()),
         ],
-        Stroke::new(1.0, Color32::from_rgb(48, 52, 60)),
+        Stroke::new(1.0, Color32::from_rgb(58, 63, 74)),
     );
     let steps = 72;
     let mut previous: Option<egui::Pos2> = None;

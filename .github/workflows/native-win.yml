@@ -102,8 +102,8 @@ jobs:
         run: |
           $exe = Resolve-Path 'native/target/release/grtvsprain.exe'
           $jobs = @(
-            @{ args = @('--render-dump','screenshots/native-window.png','--window','1120x760','--demo'); name = 'включён' },
-            @{ args = @('--render-dump','screenshots/native-window-off.png','--window','1120x760'); name = 'выключен' },
+            @{ args = @('--render-dump','screenshots/native-window.png','--window','1120x800','--demo'); name = 'включён' },
+            @{ args = @('--render-dump','screenshots/native-window-off.png','--window','1120x800'); name = 'выключен' },
             @{ args = @('--render-toast','screenshots/native-toast.png'); name = 'плашка' }
           )
           foreach ($job in $jobs) {

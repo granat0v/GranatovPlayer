@@ -156,12 +156,18 @@ fn rail(app: &mut App, ctx: &egui::Context) {
             });
             ui.add_space(8.0);
 
+            ui.add_space(2.0);
+            {
+                let visuals = ui.visuals_mut();
+                visuals.extreme_bg_color = t::SURFACE_2;
+                visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, t::HAIRLINE);
+            }
             let search = egui::TextEdit::singleline(&mut app.query)
                 .hint_text("Поиск игры")
                 .desired_width(f32::INFINITY)
-                .margin(egui::Margin::symmetric(8.0, 5.0));
+                .margin(egui::Margin::symmetric(9.0, 6.0));
             ui.add(search);
-            ui.add_space(8.0);
+            ui.add_space(10.0);
 
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])

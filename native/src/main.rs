@@ -495,7 +495,7 @@ fn window_size(args: &[String]) -> [f32; 2] {
             }
         }
     }
-    [1120.0, 760.0]
+    [1120.0, 800.0]
 }
 
 fn native_options(size: [f32; 2], renderer: eframe::Renderer) -> eframe::NativeOptions {
