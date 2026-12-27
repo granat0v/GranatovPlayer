@@ -677,12 +677,15 @@ fn path_device_name(source: &PathSource) -> String {
 }
 
 /// Полная конфигурация дисплеев: пути и режимы, как их видит Windows.
-fn query_config() -> Option<(Vec<DisplayPath>, Vec<ModeInfo>)> {
+fn query_config() -> Result<(Vec<DisplayPath>, Vec<ModeInfo>), String> {
     let flags = QDC_ALL_PATHS | QDC_ONLY_ACTIVE_PATHS;
     let (mut path_count, mut mode_count) = (0u32, 0u32);
     let code = unsafe { GetDisplayConfigBufferSizes(flags, &mut path_count, &mut mode_count) };
-    if code != 0 || path_count == 0 {
-        return None;
+    if code != 0 {
+        return Err(format!("GetDisplayConfigBufferSizes: код {code}"));
+    }
+    if path_count == 0 {
+        return Err("DisplayConfig: нет активных путей".to_string());
     }
     let mut paths = vec![DisplayPath::default(); path_count as usize];
     let mut modes = vec![ModeInfo::default(); mode_count.max(1) as usize];
@@ -698,16 +701,16 @@ fn query_config() -> Option<(Vec<DisplayPath>, Vec<ModeInfo>)> {
         )
     };
     if code != 0 {
-        return None;
+        return Err(format!("QueryDisplayConfig: код {code}"));
     }
     paths.truncate(path_count as usize);
     modes.truncate(mode_count as usize);
-    Some((paths, modes))
+    Ok((paths, modes))
 }
 
 /// Как сейчас масштабирует драйвер: STRETCHED, ASPECT, IDENTITY…
 pub fn display_scaling(device: &str) -> Option<u32> {
-    let (paths, _) = query_config()?;
+    let (paths, _) = query_config().ok()?;
     paths
         .iter()
         .find(|path| path_device_name(&path.source).eq_ignore_ascii_case(device))
@@ -730,7 +733,7 @@ pub fn scaling_name(scaling: u32) -> &'static str {
 /// Именно это и есть «растянутый вывод»: чёрных полос не будет, потому что
 /// масштаб задаём явно, а не оставляем драйверу.
 pub fn set_stretch(device: &str, width: u32, height: u32, scaling: u32) -> Result<(), String> {
-    let (mut paths, mut modes) = query_config().ok_or_else(|| "DisplayConfig недоступен".to_string())?;
+    let (mut paths, mut modes) = query_config()?;
     let index = paths
         .iter()
         .position(|path| path_device_name(&path.source).eq_ignore_ascii_case(device))
@@ -808,7 +811,7 @@ pub fn display_config_sizes() -> String {
 
 pub fn display_config_summary(device: &str) -> String {
     match query_config() {
-        Some((paths, _)) => {
+        Ok((paths, _)) => {
             let found = paths
                 .iter()
                 .find(|path| path_device_name(&path.source).eq_ignore_ascii_case(device));
@@ -821,7 +824,7 @@ pub fn display_config_summary(device: &str) -> String {
                 None => format!("путей {}, наш дисплей не найден", paths.len()),
             }
         }
-        None => "DisplayConfig не ответил".to_string(),
+        Err(err) => err,
     }
 }
 

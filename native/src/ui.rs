@@ -127,9 +127,15 @@ fn rail(app: &mut App, ctx: &egui::Context) {
                     {
                         rescan = true;
                     }
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(format!("{found}/{total}"))
+                            .size(9.5)
+                            .color(t::FAINT),
+                    );
                 });
             });
-            ui.add_space(10.0);
+            ui.add_space(8.0);
 
             let field = egui::TextEdit::singleline(&mut app.query)
                 .hint_text("Поиск")
@@ -166,14 +172,6 @@ fn rail(app: &mut App, ctx: &egui::Context) {
                     }
                 });
 
-            ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-                ui.add_space(2.0);
-                ui.label(
-                    RichText::new(format!("{total} профилей · {found} найдено на диске"))
-                        .size(9.5)
-                        .color(t::FAINT),
-                );
-            });
         });
 
     if let Some(index) = clicked {
@@ -304,7 +302,7 @@ fn hero(app: &mut App, ui: &mut Ui) {
     let mut toggle = false;
     let mut add = false;
 
-    ui.horizontal_top(|ui| {
+    t::row(ui, 66.0, |ui| {
         ui.vertical(|ui| {
             ui.label(t::display(name));
             ui.add_space(3.0);
@@ -366,7 +364,7 @@ fn facts(app: &mut App, ui: &mut Ui) {
     ui.add_space(12.0);
     let width = ui.available_width();
     let column = (width - 3.0 * 29.0) / 4.0;
-    ui.horizontal(|ui| {
+    t::row(ui, 58.0, |ui| {
         let (current, refresh) = monitor
             .as_ref()
             .map(|monitor| {
@@ -431,7 +429,7 @@ fn color_section(app: &mut App, ui: &mut Ui) {
     let repairs = app.engine.gamma_repairs;
 
     t::section(ui, "Цвет", Some("гамма-таблица"), |ui| {
-        ui.horizontal(|ui| {
+        t::row(ui, 46.0, |ui| {
             ui.label(
                 RichText::new(format!("{saturation}"))
                     .size(34.0)
@@ -463,7 +461,7 @@ fn color_section(app: &mut App, ui: &mut Ui) {
             changed = true;
         }
         ui.add_space(12.0);
-        ui.horizontal_top(|ui| {
+        t::row(ui, 84.0, |ui| {
             t::curve_plot(ui, saturation, Vec2::new(196.0, 82.0));
             ui.add_space(16.0);
             ui.vertical(|ui| {
@@ -473,7 +471,7 @@ fn color_section(app: &mut App, ui: &mut Ui) {
             });
         });
         ui.add_space(10.0);
-        ui.horizontal(|ui| {
+        t::row(ui, 18.0, |ui| {
             ui.label(
                 RichText::new(format!(
                     "ниже {} % яркости канал не меняется · белое остаётся белым",
@@ -545,7 +543,7 @@ fn behaviour_section(app: &mut App, ui: &mut Ui) {
             &mut overlay,
         );
         t::rule(ui, 12.0);
-        ui.horizontal(|ui| {
+        t::row(ui, 30.0, |ui| {
             ui.label(RichText::new("Клавиша").size(12.0).color(t::DIM));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 egui::ComboBox::from_id_source("hotkey")
@@ -568,8 +566,8 @@ fn behaviour_section(app: &mut App, ui: &mut Ui) {
                     });
             });
         });
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
+        ui.add_space(10.0);
+        t::row(ui, 30.0, |ui| {
             ui.label(RichText::new("Разрешение картинки").size(12.0).color(t::DIM));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let items = [
@@ -683,7 +681,7 @@ fn diagnostics(app: &mut App, ui: &mut Ui) {
             ];
             ui.add_space(6.0);
             for (key, value) in rows {
-                ui.horizontal(|ui| {
+                t::row(ui, 20.0, |ui| {
                     ui.allocate_ui_with_layout(
                         Vec2::new(110.0, 18.0),
                         Layout::left_to_right(Align::Center),
@@ -693,7 +691,6 @@ fn diagnostics(app: &mut App, ui: &mut Ui) {
                     );
                     ui.label(RichText::new(value).size(11.0).color(t::DIM));
                 });
-                ui.add_space(4.0);
             }
         });
     });

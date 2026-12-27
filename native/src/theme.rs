@@ -143,6 +143,20 @@ pub fn hair() -> Stroke {
     Stroke::new(1.0, HAIRLINE)
 }
 
+/// Строка фиксированной высоты: контент по центру, ширина — вся доступная.
+/// Без этого `Layout::right_to_left` растягивает строку на всю панель.
+pub fn row(ui: &mut Ui, height: f32, add: impl FnOnce(&mut Ui)) {
+    let width = ui.available_width();
+    ui.allocate_ui_with_layout(
+        Vec2::new(width, height),
+        Layout::left_to_right(Align::Center),
+        |ui| {
+            ui.set_width(width);
+            add(ui);
+        },
+    );
+}
+
 /// Волосяная линия на всю ширину.
 pub fn hairline(ui: &mut Ui) {
     let width = ui.available_width();
@@ -351,7 +365,7 @@ pub fn slider(ui: &mut Ui, value: &mut u32, max: u32) -> bool {
 /// Строка настройки: заголовок, пояснение, переключатель справа.
 pub fn setting_row(ui: &mut Ui, title: &str, note: &str, value: &mut bool) -> bool {
     let mut changed = false;
-    ui.horizontal(|ui| {
+    row(ui, 36.0, |ui| {
         ui.vertical(|ui| {
             ui.label(label(title));
             ui.add_space(1.0);
