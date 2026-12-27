@@ -131,10 +131,10 @@ jobs:
           VER=$(grep -m1 '^version' native/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
           TAG="grtvsprain-v$VER"
           echo "версия: $VER"
-          NOTES="Нативная версия grtvSprain на Rust 2.0.0-alpha: без Electron, WebView2 и PowerShell. Окно, дисплей, бинды и цветокор — на Rust (egui + Win32). Растяг — режим 4:3 с растянутым выводом и возврат режима при выходе и после падения; цветокор — гамма-таблица дисплея с кривой насыщенности v + k·v^5·(1−v). Трея, плашки и оверлея в этой сборке ещё нет."
+          NOTES="Нативная версия grtvSprain на Rust: один exe, без Electron, WebView2 и PowerShell. Растяг 4:3 по бинду F1–F12 с возвратом режима, цветокор через гамма-таблицу дисплея (только когда игра в фокусе), профили игр, автопоиск Steam и Epic, плашка при переключении, трей."
           gh release create "$TAG" "native/target/release/grtvsprain.exe" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "grtvSprain 2.0.0-alpha (Rust)" \
+            --title "grtvSprain $VER (Rust)" \
             --notes "$NOTES" \
             || gh release upload "$TAG" "native/target/release/grtvsprain.exe" --clobber --repo "$GITHUB_REPOSITORY"
