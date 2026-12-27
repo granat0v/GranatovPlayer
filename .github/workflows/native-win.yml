@@ -68,11 +68,12 @@ jobs:
         run: |
           $exe = Resolve-Path 'target/release/grtvsprain.exe'
           $p = Start-Process $exe -ArgumentList '--selftest' -PassThru -Wait -NoNewWindow
-          if (Test-Path native-selftest.txt) { Get-Content native-selftest.txt | ForEach-Object { Write-Output $_ } }
+          if (Test-Path native-selftest.txt) { Get-Content native-selftest.txt | ForEach-Object { Write-Output "::notice::$_" } }
+          else { Write-Output '::warning::native-selftest.txt не создан' }
           if ($p.ExitCode -ne 0) {
             Write-Output "::error::самопроверка вернула код $($p.ExitCode)"
             if (Test-Path native-selftest.txt) {
-              Get-Content native-selftest.txt | Where-Object { $_ -match 'не ' } | ForEach-Object { Write-Output "::error::$_" }
+              Get-Content native-selftest.txt | ForEach-Object { Write-Output "::error::$_" }
             }
             exit 1
           }
