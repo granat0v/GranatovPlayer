@@ -1,0 +1,89 @@
+name: native-win
+
+on:
+  push:
+    branches: [arena/15d6cc7f-granatovplayer]
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-win.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Кэш cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native/target
+          key: native-${{ hashFiles('native/Cargo.toml') }}-${{ hashFiles('native/src/**') }}
+          restore-keys: native-
+
+      - name: Сборка
+        working-directory: native
+        run: cargo build --release 2>&1 | Tee-Object -FilePath build.log
+        continue-on-error: true
+
+      - name: Итог сборки
+        if: always()
+        working-directory: native
+        shell: pwsh
+        run: |
+          if (-not (Test-Path build.log)) { Write-Error 'лог сборки не создан'; exit 1 }
+          $log = Get-Content build.log -Raw
+          $errors = Select-String -Path build.log -Pattern '^error' -AllMatches
+          if ($errors) {
+            Write-Output '::error::Сборка не прошла'
+            $log -split "`n" | Where-Object { $_ -match '^(error|warning: unused)' } | ForEach-Object { Write-Output "::error::$_" }
+            $log -split "`n" | Select-Object -First 120 | ForEach-Object { Write-Output $_ }
+            exit 1
+          }
+          if (-not (Test-Path 'target/release/grtvsprain.exe')) {
+            Write-Error 'grtvsprain.exe не появился'
+            $log -split "`n" | Select-Object -Last 80 | ForEach-Object { Write-Output $_ }
+            exit 1
+          }
+          Get-Item target/release/grtvsprain.exe | Select-Object Name, Length
+
+      - name: Смоук-тест запуска
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path 'native/target/release/grtvsprain.exe'
+          $p = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 10
+          if ($p.HasExited) { Write-Error "приложение завершилось с кодом $($p.ExitCode)"; exit 1 }
+          $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          Write-Output ("alive pid={0} ram={1:N1} МБ" -f $p.Id, ($proc.WorkingSet64 / 1MB))
+          Stop-Process -Id $p.Id -Force
+
+      - name: Артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: grtvsprain-native
+          path: native/target/release/grtvsprain.exe
+
+      - name: Релиз
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(grep -m1 '^version' native/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          TAG="grtvsprain-native-v$VER"
+          echo "Версия: $VER"
+          gh release create "$TAG" "native/target/release/grtvsprain.exe" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "grtvSprain native $VER" \
+            --notes "Нативная версия grtvSprain на Rust: без Electron, WebView2 и PowerShell. Окно, дисплей, бинды и цветокор — на Rust (egui + Win32). Растяг — смена режима на 4:3 с растянутым выводом, возврат режима при выходе и после падения; цветокор — гамма-таблица дисплея с новой кривой насыщенности. Это ранняя сборка: трея и плашки пока нет." \
+            || gh release upload "$TAG" "native/target/release/grtvsprain.exe" --clobber --repo "$GITHUB_REPOSITORY"

@@ -1,0 +1,471 @@
+//! Тонкий слой над Win32: мониторы, смена режима, гамма, активное окно, бинды.
+//!
+//! Здесь нет сторонних крейтов — только `extern "system"` и структуры Win32,
+//! поэтому сборка не зависит от версий FFI-обёрток.
+
+#![allow(non_snake_case, non_camel_case_types, dead_code)]
+
+use std::ffi::c_void;
+use std::mem;
+use std::ptr;
+
+pub type HWND = *mut c_void;
+pub type HANDLE = *mut c_void;
+pub type HDC = *mut c_void;
+pub type BOOL = i32;
+
+const ENUM_CURRENT_SETTINGS: u32 = u32::MAX;
+const ENUM_REGISTRY_SETTINGS: u32 = u32::MAX - 1;
+
+pub const CDS_UPDATEREGISTRY: u32 = 0x0000_0001;
+/// Временная смена режима: реестр не трогаем, нативное разрешение панели не теряем.
+pub const CDS_FULLSCREEN: u32 = 0x0000_0004;
+
+pub const DM_PELSWIDTH: u32 = 0x0008_0000;
+pub const DM_PELSHEIGHT: u32 = 0x0010_0000;
+pub const DM_DISPLAYFREQUENCY: u32 = 0x0040_0000;
+pub const DM_DISPLAYFIXEDOUTPUT: u32 = 0x2000_0000;
+
+pub const DMDFO_DEFAULT: u32 = 0;
+pub const DMDFO_STRETCH: u32 = 1;
+
+const DISPLAY_DEVICE_ATTACHED_TO_DESKTOP: u32 = 0x0000_0001;
+const DISPLAY_DEVICE_PRIMARY_DEVICE: u32 = 0x0000_0004;
+
+const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+
+pub const MOD_NOREPEAT: u32 = 0x4000;
+pub const WM_HOTKEY: u32 = 0x0312;
+pub const WM_QUIT: u32 = 0x0012;
+
+pub const VK_F1: u32 = 0x70;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct POINT {
+    pub x: i32,
+    pub y: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct MSG {
+    pub hwnd: HWND,
+    pub message: u32,
+    pub wParam: usize,
+    pub lParam: isize,
+    pub time: u32,
+    pub pt: POINT,
+}
+
+/// DEVMODEW: общий вид, поля-объединения разложены в массивы нужной длины.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct DEVMODEW {
+    pub dmDeviceName: [u16; 32],
+    pub dmSpecVersion: u16,
+    pub dmDriverVersion: u16,
+    pub dmSize: u16,
+    pub dmDriverExtra: u16,
+    pub dmFields: u32,
+    /// объединение «бумага / положение» (16 байт);
+    /// для дисплея: индекс 2 — dmDisplayOrientation, индекс 3 — dmDisplayFixedOutput
+    pub dm_union1: [u32; 4],
+    pub dmColor: i16,
+    pub dmDuplex: i16,
+    pub dmYResolution: i16,
+    pub dmTTOption: i16,
+    pub dmCollate: i16,
+    pub dmFormName: [u16; 32],
+    pub dmLogPixels: u16,
+    pub dmBitsPerPel: u32,
+    pub dmPelsWidth: u32,
+    pub dmPelsHeight: u32,
+    pub dmDisplayFlags: u32,
+    pub dmDisplayFrequency: u32,
+    pub dmICMMethod: u32,
+    pub dmICMIntent: u32,
+    pub dmMediaType: u32,
+    pub dmDitherType: u32,
+    pub dmReserved1: u32,
+    pub dmReserved2: u32,
+    pub dmPanningWidth: u32,
+    pub dmPanningHeight: u32,
+}
+
+impl DEVMODEW {
+    pub fn empty() -> Self {
+        let mut mode: DEVMODEW = unsafe { mem::zeroed() };
+        mode.dmSize = mem::size_of::<DEVMODEW>() as u16;
+        mode
+    }
+
+    pub fn fixed_output(&self) -> u32 {
+        self.dm_union1[3]
+    }
+
+    pub fn set_fixed_output(&mut self, value: u32) {
+        self.dm_union1[3] = value;
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct DISPLAY_DEVICEW {
+    pub cb: u32,
+    pub DeviceName: [u16; 32],
+    pub DeviceString: [u16; 128],
+    pub StateFlags: u32,
+    pub DeviceID: [u16; 128],
+    pub DeviceKey: [u16; 128],
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn EnumDisplayDevicesW(
+        lpDevice: *const u16,
+        iDevNum: u32,
+        lpDisplayDevice: *mut DISPLAY_DEVICEW,
+        dwFlags: u32,
+    ) -> BOOL;
+    fn EnumDisplaySettingsExW(
+        lpszDeviceName: *const u16,
+        iModeNum: u32,
+        lpDevMode: *mut DEVMODEW,
+        dwFlags: u32,
+    ) -> BOOL;
+    fn ChangeDisplaySettingsExW(
+        lpszDeviceName: *const u16,
+        lpDevMode: *const DEVMODEW,
+        hwnd: HWND,
+        dwflags: u32,
+        lParam: *mut c_void,
+    ) -> i32;
+    fn GetForegroundWindow() -> HWND;
+    fn GetWindowThreadProcessId(hWnd: HWND, lpdwProcessId: *mut u32) -> u32;
+    fn RegisterHotKey(hWnd: HWND, id: i32, fsModifiers: u32, vk: u32) -> BOOL;
+    fn UnregisterHotKey(hWnd: HWND, id: i32) -> BOOL;
+    fn GetMessageW(lpMsg: *mut MSG, hWnd: HWND, wMsgFilterMin: u32, wMsgFilterMax: u32) -> i32;
+    fn PostThreadMessageW(idThread: u32, Msg: u32, wParam: usize, lParam: isize) -> BOOL;
+    fn GetCurrentThreadId() -> u32;
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn OpenProcess(dwDesiredAccess: u32, bInheritHandle: BOOL, dwProcessId: u32) -> HANDLE;
+    fn QueryFullProcessImageNameW(
+        hProcess: HANDLE,
+        dwFlags: u32,
+        lpExeName: *mut u16,
+        lpdwSize: *mut u32,
+    ) -> BOOL;
+    fn CloseHandle(hObject: HANDLE) -> BOOL;
+    fn CreateMutexW(
+        lpMutexAttributes: *mut c_void,
+        bInitialOwner: BOOL,
+        lpName: *const u16,
+    ) -> HANDLE;
+    fn GetLastError() -> u32;
+}
+
+#[link(name = "gdi32")]
+extern "system" {
+    fn CreateDCW(
+        pwszDriver: *const u16,
+        pwszDevice: *const u16,
+        pszPort: *const u16,
+        pdm: *const DEVMODEW,
+    ) -> HDC;
+    fn DeleteDC(hdc: HDC) -> BOOL;
+    fn GetDeviceGammaRamp(hdc: HDC, lpRamp: *mut u16) -> BOOL;
+    fn SetDeviceGammaRamp(hdc: HDC, lpRamp: *const u16) -> BOOL;
+}
+
+pub fn to_wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+fn from_wide(buffer: &[u16]) -> String {
+    let end = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+    String::from_utf16_lossy(&buffer[..end])
+}
+
+/// Один дисплей и его текущий режим.
+#[derive(Clone, Debug)]
+pub struct Monitor {
+    pub device: String,
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub refresh: u32,
+    pub primary: bool,
+    pub fixed_output: u32,
+    pub native_width: u32,
+    pub native_height: u32,
+}
+
+/// Все активные дисплеи с текущим режимом.
+pub fn monitors() -> Vec<Monitor> {
+    let mut list = Vec::new();
+    let mut index = 0u32;
+    loop {
+        let mut device: DISPLAY_DEVICEW = unsafe { mem::zeroed() };
+        device.cb = mem::size_of::<DISPLAY_DEVICEW>() as u32;
+        let ok = unsafe { EnumDisplayDevicesW(ptr::null(), index, &mut device, 0) };
+        if ok == 0 {
+            break;
+        }
+        index += 1;
+        if device.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP == 0 {
+            continue;
+        }
+        let gdi = from_wide(&device.DeviceName);
+        let name = from_wide(&device.DeviceString);
+        let mut current = DEVMODEW::empty();
+        let wide = to_wide(&gdi);
+        if unsafe { EnumDisplaySettingsExW(wide.as_ptr(), ENUM_CURRENT_SETTINGS, &mut current, 0) } == 0 {
+            continue;
+        }
+        let mut native = DEVMODEW::empty();
+        let (mut nw, mut nh) = (current.dmPelsWidth, current.dmPelsHeight);
+        if unsafe { EnumDisplaySettingsExW(wide.as_ptr(), ENUM_REGISTRY_SETTINGS, &mut native, 0) } != 0 {
+            if native.dmPelsWidth >= nw && native.dmPelsHeight >= nh {
+                nw = native.dmPelsWidth;
+                nh = native.dmPelsHeight;
+            }
+        }
+        list.push(Monitor {
+            device: gdi,
+            name,
+            width: current.dmPelsWidth,
+            height: current.dmPelsHeight,
+            refresh: if current.dmDisplayFrequency < 20 || current.dmDisplayFrequency > 500 {
+                60
+            } else {
+                current.dmDisplayFrequency
+            },
+            primary: device.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE != 0,
+            fixed_output: current.fixed_output(),
+            native_width: nw,
+            native_height: nh,
+        });
+    }
+    if list.is_empty() {
+        // Совсем плохой случай: виртуальная машина без EnumDisplayDevices.
+        list.push(Monitor {
+            device: "\\\\.\\DISPLAY1".to_string(),
+            name: "Дисплей".to_string(),
+            width: 1920,
+            height: 1080,
+            refresh: 60,
+            primary: true,
+            fixed_output: DMDFO_DEFAULT,
+            native_width: 1920,
+            native_height: 1080,
+        });
+    }
+    list
+}
+
+/// Переключить режим дисплея. `fixed` — DMDFO_STRETCH / DMDFO_DEFAULT.
+pub fn set_mode(
+    device: &str,
+    width: u32,
+    height: u32,
+    refresh: u32,
+    fixed: u32,
+) -> Result<(), String> {
+    let wide = to_wide(device);
+    let mut mode = DEVMODEW::empty();
+    if unsafe { EnumDisplaySettingsExW(wide.as_ptr(), ENUM_CURRENT_SETTINGS, &mut mode, 0) } == 0 {
+        mode = DEVMODEW::empty();
+    }
+    mode.dmPelsWidth = width;
+    mode.dmPelsHeight = height;
+    mode.dmDisplayFrequency = if refresh < 20 || refresh > 500 { 60 } else { refresh };
+    mode.set_fixed_output(fixed);
+    let full = DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY | DM_DISPLAYFIXEDOUTPUT;
+    let safe = DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFIXEDOUTPUT;
+    // Сначала с частотой обновления: 1440×1080@144 обычно есть в списке режимов.
+    mode.dmFields = full;
+    let mut code = unsafe {
+        ChangeDisplaySettingsExW(
+            wide.as_ptr(),
+            &mode,
+            ptr::null_mut(),
+            CDS_FULLSCREEN,
+            ptr::null_mut(),
+        )
+    };
+    if code != 0 {
+        // Не поддержал частоту — просим у драйвера режим по умолчанию.
+        mode.dmFields = safe;
+        mode.dmDisplayFrequency = 0;
+        let wide_retry = to_wide(device);
+        code = unsafe {
+            ChangeDisplaySettingsExW(
+                wide_retry.as_ptr(),
+                &mode,
+                ptr::null_mut(),
+                CDS_FULLSCREEN,
+                ptr::null_mut(),
+            )
+        };
+    }
+    if code == 0 {
+        Ok(())
+    } else {
+        Err(format!("ChangeDisplaySettingsEx: код {}", code))
+    }
+}
+
+/// exe активного окна в нижнем регистре (например, `cs2.exe`).
+pub fn foreground_process() -> Option<String> {
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.is_null() {
+            return None;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid == 0 {
+            return None;
+        }
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return None;
+        }
+        let mut buffer = [0u16; 1024];
+        let mut size = buffer.len() as u32;
+        let ok = QueryFullProcessImageNameW(process, 0, buffer.as_mut_ptr(), &mut size);
+        CloseHandle(process);
+        if ok == 0 {
+            return None;
+        }
+        let full = from_wide(&buffer[..size as usize]);
+        let file = full.rsplit(['\\', '/']).next().unwrap_or("").to_lowercase();
+        if file.is_empty() {
+            None
+        } else {
+            Some(file)
+        }
+    }
+}
+
+/// Гамма-таблица дисплея: 256 значений на канал.
+fn with_dc<T>(device: &str, action: impl FnOnce(HDC) -> T) -> Option<T> {
+    let wide = to_wide(device);
+    unsafe {
+        let dc = CreateDCW(ptr::null(), wide.as_ptr(), ptr::null(), ptr::null());
+        if dc.is_null() {
+            return None;
+        }
+        let result = action(dc);
+        DeleteDC(dc);
+        Some(result)
+    }
+}
+
+pub fn read_gamma(device: &str) -> Option<Vec<u16>> {
+    with_dc(device, |dc| {
+        let mut ramp = vec![0u16; 768];
+        let ok = unsafe { GetDeviceGammaRamp(dc, ramp.as_mut_ptr()) };
+        if ok == 0 {
+            None
+        } else {
+            Some(ramp)
+        }
+    })
+    .flatten()
+}
+
+pub fn write_gamma(device: &str, ramp: &[u16]) -> bool {
+    with_dc(device, |dc| unsafe { SetDeviceGammaRamp(dc, ramp.as_ptr()) != 0 }).unwrap_or(false)
+}
+
+/// Единственный экземпляр приложения: именованный мьютекс.
+pub struct InstanceGuard(HANDLE);
+
+impl InstanceGuard {
+    pub fn acquire(name: &str) -> Option<Self> {
+        let wide = to_wide(name);
+        let handle = unsafe { CreateMutexW(ptr::null_mut(), 0, wide.as_ptr()) };
+        if handle.is_null() {
+            return None;
+        }
+        let already = unsafe { GetLastError() } == 183; // ERROR_ALREADY_EXISTS
+        if already {
+            unsafe {
+                CloseHandle(handle);
+            }
+            None
+        } else {
+            Some(InstanceGuard(handle))
+        }
+    }
+}
+
+impl Drop for InstanceGuard {
+    fn drop(&mut self) {
+        unsafe {
+            CloseHandle(self.0);
+        }
+    }
+}
+
+/// Поток с очередью сообщений: нужен для RegisterHotKey.
+pub struct HotkeyThread {
+    pub thread_id: u32,
+    pub vk: u32,
+}
+
+pub fn register_hotkey(vk: u32, sender: std::sync::mpsc::Sender<bool>) -> Result<(), String> {
+    unsafe {
+        if RegisterHotKey(ptr::null_mut(), 1, MOD_NOREPEAT, vk) == 0 {
+            return Err("клавиша занята другой программой".to_string());
+        }
+        let _ = sender.send(true);
+        let mut msg: MSG = mem::zeroed();
+        loop {
+            let result = GetMessageW(&mut msg, ptr::null_mut(), 0, 0);
+            if result <= 0 {
+                break;
+            }
+            if msg.message == WM_HOTKEY {
+                let _ = sender.send(true);
+            }
+        }
+        UnregisterHotKey(ptr::null_mut(), 1);
+    }
+    Ok(())
+}
+
+pub fn current_thread_id() -> u32 {
+    unsafe { GetCurrentThreadId() }
+}
+
+pub fn quit_thread(thread_id: u32) {
+    unsafe {
+        PostThreadMessageW(thread_id, WM_QUIT, 0, 0);
+    }
+}
+
+/// Виртуальный код клавиши из строки вида «F8», «K», «5».
+pub fn parse_key(name: &str) -> Option<u32> {
+    let upper = name.trim().to_uppercase();
+    if let Some(rest) = upper.strip_prefix('F') {
+        if let Ok(number) = rest.parse::<u32>() {
+            if (1..=12).contains(&number) {
+                return Some(VK_F1 + number - 1);
+            }
+        }
+    }
+    let bytes = upper.as_bytes();
+    if bytes.len() == 1 {
+        let ch = bytes[0];
+        if ch.is_ascii_uppercase() || ch.is_ascii_digit() {
+            return Some(ch as u32);
+        }
+    }
+    None
+}
