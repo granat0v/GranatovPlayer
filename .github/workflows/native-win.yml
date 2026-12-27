@@ -101,11 +101,16 @@ jobs:
         shell: pwsh
         run: |
           $exe = Resolve-Path 'native/target/release/grtvsprain.exe'
-          $p1 = Start-Process $exe -ArgumentList '--render-dump','screenshots/native-window.png','--window','1000x740','--demo' -Wait -PassThru -NoNewWindow
-          if ($p1.ExitCode -ne 0) { Write-Output "::error::рендер (включён) вернул $($p1.ExitCode)"; exit 1 }
-          $p2 = Start-Process $exe -ArgumentList '--render-dump','screenshots/native-window-off.png','--window','1000x740' -Wait -PassThru -NoNewWindow
-          if ($p2.ExitCode -ne 0) { Write-Output "::error::рендер (выключен) вернул $($p2.ExitCode)"; exit 1 }
-          Get-Item screenshots/native-window*.png | Select-Object Name, Length
+          $jobs = @(
+            @{ args = @('--render-dump','screenshots/native-window.png','--window','1100x700','--demo'); name = 'включён' },
+            @{ args = @('--render-dump','screenshots/native-window-off.png','--window','1100x700'); name = 'выключен' },
+            @{ args = @('--render-toast','screenshots/native-toast.png'); name = 'плашка' }
+          )
+          foreach ($job in $jobs) {
+            $p = Start-Process $exe -ArgumentList $job.args -Wait -PassThru -NoNewWindow
+            if ($p.ExitCode -ne 0) { Write-Output "::error::рендер ($($job.name)) вернул $($p.ExitCode)"; exit 1 }
+          }
+          Get-Item screenshots/native-*.png | Select-Object Name, Length
           git config user.name 'grtv-bot'
           git config user.email 'actions@users.noreply.github.com'
           git add screenshots

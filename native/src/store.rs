@@ -25,6 +25,15 @@ pub struct Game {
     pub base: String,
     pub enabled: bool,
     pub saturation: u32,
+    /// Найдена на диске (Steam, Epic) — в списке помечается отдельно.
+    #[serde(default)]
+    pub installed: bool,
+    /// Откуда взялась игра: "Steam", "Epic", "каталог".
+    #[serde(default)]
+    pub source: String,
+    /// Папка установки, если нашли.
+    #[serde(default)]
+    pub path: String,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -55,6 +64,9 @@ impl Settings {
                 letters: game.letters,
                 base: game.base,
                 saturation: 100,
+                installed: false,
+                source: "каталог".to_string(),
+                path: String::new(),
             })
             .collect::<Vec<_>>();
         Settings {
@@ -102,8 +114,74 @@ impl Settings {
         })
     }
 
+    /// Привести найденную игру к записи профиля: обновить exe/источник/папку.
+    pub fn apply_found(&mut self, name: &str, exe: &str, path: &str, source: &str) {
+        let lower_name = name.to_lowercase();
+        let existing = self
+            .games
+            .iter()
+            .position(|game| game.exe.iter().any(|item| item.eq_ignore_ascii_case(exe)))
+            .or_else(|| {
+                self.games.iter().position(|game| {
+                    let own = game.name.to_lowercase();
+                    !own.is_empty() && (own.contains(&lower_name) || lower_name.contains(&own))
+                })
+            });
+        match existing {
+            Some(index) => {
+                let game = &mut self.games[index];
+                if !game.exe.iter().any(|item| item.eq_ignore_ascii_case(exe)) {
+                    game.exe.push(exe.to_string());
+                }
+                game.installed = true;
+                game.source = source.to_string();
+                if !path.is_empty() {
+                    game.path = path.to_string();
+                }
+            }
+            None => {
+                let id = format!("found-{}", exe.to_lowercase().replace('.', "-"));
+                if self.games.iter().any(|game| game.id == id) {
+                    return;
+                }
+                self.games.push(Game {
+                    id,
+                    name: name.to_string(),
+                    exe: vec![exe.to_string()],
+                    letters: letters_of(name),
+                    base: "auto".to_string(),
+                    enabled: false,
+                    saturation: 100,
+                    installed: true,
+                    source: source.to_string(),
+                    path: path.to_string(),
+                });
+            }
+        }
+    }
+
     pub fn enabled_games(&self) -> impl Iterator<Item = &Game> {
         self.games.iter().filter(|game| game.enabled)
+    }
+}
+
+/// Две буквы для значка игры: первые буквы слов, иначе первые два символа.
+pub fn letters_of(name: &str) -> String {
+    let words: Vec<&str> = name
+        .split(|symbol: char| symbol.is_whitespace() || symbol == ':' || symbol == '-')
+        .filter(|word| !word.is_empty())
+        .collect();
+    if words.len() >= 2 {
+        let first = words[0].chars().next().unwrap_or('G');
+        let second = words[1].chars().next().unwrap_or('S');
+        return format!("{}{}", first.to_uppercase(), second.to_uppercase());
+    }
+    let mut letters: String = name.chars().filter(|symbol| symbol.is_alphanumeric()).take(2).collect();
+    letters = letters.to_uppercase();
+    if letters.is_empty() {
+        "GR".to_string()
+    } else {
+        letters
     }
 }
 
@@ -140,6 +218,9 @@ impl Store {
                             letters: item.letters,
                             base: item.base,
                             saturation: 100,
+                            installed: false,
+                            source: "каталог".to_string(),
+                            path: String::new(),
                         });
                     }
                 }

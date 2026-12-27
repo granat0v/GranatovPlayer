@@ -44,8 +44,9 @@ impl Engine {
         if let Some(state) = store::take_restore() {
             let _ = sys::set_mode(&state.device, state.width, state.height, state.refresh, DMDFO_DEFAULT);
             if state.saturation != 100 {
-                let linear = linear_ramp();
-                sys::write_gamma(&state.device, &linear);
+                // Прошлый запуск упал с включённым цветокором: снимаем оттенок,
+                // исходную калибровку Windows вернёт сама при следующей смене режима.
+                sys::write_gamma(&state.device, &linear_ramp());
             }
             self.monitors = sys::monitors();
         }
@@ -164,7 +165,6 @@ impl Engine {
             return Err(last_error);
         }
         self.refresh();
-        self.set_gamma(saturation);
         let applied = Applied {
             method: method.to_string(),
             from,
@@ -210,31 +210,32 @@ impl Engine {
         }
     }
 
-    /// Цветокор: гамма-таблица дисплея, 0 FPS нагрузки.
+    /// Цветокор: гамма-таблица основного дисплея, 0 FPS нагрузки.
+    /// Вызывать только когда в фокусе игра с ненулевой насыщенностью.
     pub fn set_gamma(&mut self, percent: u32) {
         let percent = percent.clamp(0, 200);
         if percent == 100 {
             self.reset_gamma();
             return;
         }
-        let devices = self.devices();
-        let mut ok = 0;
-        for device in &devices {
-            let original = self
-                .ramps
-                .entry(device.clone())
-                .or_insert_with(|| sys::read_gamma(device).unwrap_or_else(linear_ramp))
-                .clone();
-            let ramp = build_ramp(&original, percent);
-            if sys::write_gamma(device, &ramp) {
-                ok += 1;
+        let device = match self.primary() {
+            Some(monitor) => monitor.device.clone(),
+            None => {
+                self.error = Some("не найден активный дисплей".to_string());
+                return;
             }
-        }
-        if ok == 0 {
-            self.error = Some("драйвер не принял гамма-таблицу".to_string());
-        } else {
+        };
+        let original = self
+            .ramps
+            .entry(device.clone())
+            .or_insert_with(|| sys::read_gamma(&device).unwrap_or_else(linear_ramp))
+            .clone();
+        let ramp = build_ramp(&original, percent);
+        if sys::write_gamma(&device, &ramp) {
             self.gamma = percent;
             self.error = None;
+        } else {
+            self.error = Some("драйвер не принял гамма-таблицу".to_string());
         }
     }
 
@@ -250,17 +251,6 @@ impl Engine {
         self.gamma = 100;
     }
 
-    fn devices(&self) -> Vec<String> {
-        let mut list: Vec<String> = self
-            .monitors
-            .iter()
-            .map(|monitor| monitor.device.clone())
-            .collect();
-        if list.is_empty() {
-            list.push("\\\\.\\DISPLAY1".to_string());
-        }
-        list
-    }
 }
 
 impl Drop for Engine {
@@ -298,25 +288,34 @@ fn linear_ramp() -> Vec<u16> {
     ramp
 }
 
-/// Кривая насыщенности: усиление растёт к светлым тонам, тени не трогаются.
+/// Кривая насыщенности канала.
+///
+/// `f(v) = v + k·v⁴·(1−v)²`, где `k = 4·t`, `t = (percent−100)/100`.
+/// Усиление растёт от теней к светлым тонам (при v=0.2 прибавка ~0.03 %),
+/// в нуле и в белом кривая точная: f(0)=0, f(1)=1. Производная положительна
+/// при любом k ≤ 9, поэтому в белом нет излома и выжигания: раньше
+/// `v + k·v⁵·(1−v)` заходила за 1.0 и самые яркие пиксели упирались в белый.
+pub fn curve(value: f32, percent: u32) -> f32 {
+    let t = (percent as f32 - 100.0) / 100.0;
+    let v = value.clamp(0.0, 1.0);
+    if t >= 0.0 {
+        let boost = 4.0 * t * v.powi(4) * (1.0 - v).powi(2);
+        (v + boost).clamp(0.0, 1.0)
+    } else {
+        let soft = v * v * (3.0 - 2.0 * v);
+        (v + t * (soft - v)).clamp(0.0, 1.0)
+    }
+}
+
 fn build_ramp(original: &[u16], percent: u32) -> Vec<u16> {
-    let strength = (percent as f32 - 100.0) / 100.0;
-    let boost = 1.8 * strength;
     let mut ramp = vec![0u16; 768];
     for index in 0..768 {
         let base = original
             .get(index)
             .map(|value| *value as f32 / 65535.0)
             .unwrap_or((index % 256) as f32 / 255.0);
-        let value = if strength >= 0.0 {
-            let v2 = base * base;
-            let gain = v2 * v2 * base * (1.0 - base);
-            base + boost * gain
-        } else {
-            let soft = base * base * (3.0 - 2.0 * base);
-            base + strength * (soft - base)
-        };
-        ramp[index] = (value.clamp(0.0, 1.0) * 65535.0).round() as u16;
+        let value = curve(base, percent);
+        ramp[index] = (value * 65535.0).round() as u16;
     }
     ramp
 }

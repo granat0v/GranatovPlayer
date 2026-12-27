@@ -15,13 +15,21 @@ struct Texture {
 }
 
 pub fn render(app: &mut super::App, width: u32, height: u32, path: &str) -> Result<(), String> {
+    render_with(width, height, path, |ctx| app.draw(ctx))
+}
+
+pub fn render_with(
+    width: u32,
+    height: u32,
+    path: &str,
+    mut paint: impl FnMut(&Context),
+) -> Result<(), String> {
     let ctx = Context::default();
     ctx.set_pixels_per_point(1.0);
-    super::install_fonts(&ctx);
-    super::install_style(&ctx);
+    crate::theme::install(&ctx);
 
     let mut textures: HashMap<TextureId, Texture> = HashMap::new();
-    let mut buffer = vec![Color32::from_rgb(11, 12, 17); (width * height) as usize];
+    let mut buffer = vec![crate::theme::BG; (width * height) as usize];
 
     for pass in 0..3 {
         let raw = egui::RawInput {
@@ -31,11 +39,11 @@ pub fn render(app: &mut super::App, width: u32, height: u32, path: &str) -> Resu
             )),
             ..Default::default()
         };
-        let output = ctx.run(raw, |ctx| app.draw(ctx));
+        let output = ctx.run(raw, |ctx| paint(ctx));
         apply_textures(&mut textures, &output.textures_delta);
         let primitives = ctx.tessellate(output.shapes, 1.0);
         if pass == 2 {
-            buffer.iter_mut().for_each(|pixel| *pixel = Color32::from_rgb(0, 0, 0));
+            buffer.iter_mut().for_each(|pixel| *pixel = crate::theme::BG);
             rasterize(&mut buffer, width as usize, height as usize, &primitives, &textures);
         }
     }
