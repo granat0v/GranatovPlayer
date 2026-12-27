@@ -6,7 +6,7 @@ description = "grtvSprain — растяг 4:3 в играх и цветокор
 license = "MIT"
 
 [dependencies]
-eframe = { version = "0.27", default-features = false, features = ["glow", "default_fonts"] }
+eframe = { version = "0.27", default-features = false, features = ["glow", "wgpu", "default_fonts"] }
 egui = "0.27"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -79,11 +79,12 @@ jobs:
 
       - name: Скриншот окна
         if: hashFiles('.ci-shot') != ''
+        continue-on-error: true
         shell: pwsh
         run: |
           $exe = Resolve-Path 'native/target/release/grtvsprain.exe'
-          $p = Start-Process $exe -PassThru
-          Start-Sleep -Seconds 10
+          $p = Start-Process $exe -ArgumentList '--window','1000x740' -PassThru
+          Start-Sleep -Seconds 14
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $sig = @'
           using System;
@@ -115,6 +116,8 @@ jobs:
           $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
           $g.Dispose(); $bmp.Dispose()
           Get-Item $out | Select-Object Name, Length
+          $log = Join-Path $env:APPDATA 'grtvSprain\native-log.txt'
+          if (Test-Path $log) { Get-Content $log | Select-Object -Last 6 | ForEach-Object { Write-Output "лог: $_" } }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           git config user.name 'grtv-bot'
           git config user.email 'actions@users.noreply.github.com'

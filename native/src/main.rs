@@ -39,23 +39,57 @@ fn main() -> eframe::Result<()> {
         log_line("второй экземпляр: выходим");
         return Ok(());
     }
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1120.0, 730.0])
-            .with_min_inner_size([960.0, 620.0])
-            .with_title("grtvSprain"),
-        ..Default::default()
-    };
+    let size = window_size(&args);
     log_line("старт окна");
-    let result = eframe::run_native(
+    let mut result = eframe::run_native(
         "grtvSprain",
-        options,
+        native_options(size, eframe::Renderer::Glow),
         Box::new(|cc| -> Box<dyn eframe::App> { Box::new(App::new(cc)) }),
     );
+    if let Err(err) = &result {
+        log_line(&format!("OpenGL не подошёл ({err}), пробуем DirectX 12"));
+        result = eframe::run_native(
+            "grtvSprain",
+            native_options(size, eframe::Renderer::Wgpu),
+            Box::new(|cc| -> Box<dyn eframe::App> { Box::new(App::new(cc)) }),
+        );
+    }
     if let Err(err) = &result {
         log_line(&format!("окно не открылось: {err}"));
     }
     result
+}
+
+fn window_size(args: &[String]) -> [f32; 2] {
+    // --window 1000x740 — размер окна для тестов и слабых экранов.
+    for (index, arg) in args.iter().enumerate() {
+        if arg == "--window" {
+            if let Some(value) = args.get(index + 1) {
+                let mut parts = value.split(['x', '×']);
+                if let (Some(width), Some(height)) = (parts.next(), parts.next()) {
+                    if let (Ok(width), Ok(height)) =
+                        (width.trim().parse::<f32>(), height.trim().parse::<f32>())
+                    {
+                        if width >= 640.0 && height >= 480.0 {
+                            return [width, height];
+                        }
+                    }
+                }
+            }
+        }
+    }
+    [1120.0, 730.0]
+}
+
+fn native_options(size: [f32; 2], renderer: eframe::Renderer) -> eframe::NativeOptions {
+    eframe::NativeOptions {
+        renderer,
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size(size)
+            .with_min_inner_size([760.0, 560.0])
+            .with_title("grtvSprain"),
+        ..Default::default()
+    }
 }
 
 fn log_line(text: &str) {
