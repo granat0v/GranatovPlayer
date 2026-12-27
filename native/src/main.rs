@@ -198,7 +198,23 @@ fn run_selftest() -> i32 {
         monitor.device, monitor.width, monitor.height, monitor.native_width, monitor.native_height
     ));
 
-    let target = (800u32, 600u32);
+    let current = (monitor.width, monitor.height);
+    let modes = sys::available_modes(&monitor.device);
+    let candidate = modes
+        .iter()
+        .copied()
+        .filter(|mode| *mode != current && mode.1 <= monitor.height)
+        .max_by_key(|(width, height)| {
+            let four_three = if width * 3 == height * 4 { 1_000_000_000u64 } else { 0 };
+            four_three + (*width as u64 * *height as u64)
+        });
+    let target = match candidate {
+        Some(mode) => mode,
+        None => {
+            lines.push("растяг: других режимов драйвер не предлагает".to_string());
+            (800, 600)
+        }
+    };
     match sys::set_mode(&monitor.device, target.0, target.1, monitor.refresh, sys::DMDFO_STRETCH) {
         Ok(()) => {
             let after = sys::monitors()
@@ -209,7 +225,9 @@ fn run_selftest() -> i32 {
                 .map(|item| (item.width, item.height) == target)
                 .unwrap_or(false);
             lines.push(format!(
-                "растяг 800×600: {}",
+                "растяг {}×{}: {}",
+                target.0,
+                target.1,
                 if reached { "режим применён" } else { "режим не подтвердился" }
             ));
             if !reached {
@@ -217,7 +235,7 @@ fn run_selftest() -> i32 {
             }
         }
         Err(err) => {
-            lines.push(format!("растяг 800×600: {err}"));
+            lines.push(format!("растяг {}×{}: {err}", target.0, target.1));
             ok = false;
         }
     }

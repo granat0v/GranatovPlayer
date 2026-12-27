@@ -272,6 +272,31 @@ pub fn monitors() -> Vec<Monitor> {
     list
 }
 
+/// Все режимы, которые драйвер предлагает для дисплея.
+pub fn available_modes(device: &str) -> Vec<(u32, u32)> {
+    let wide = to_wide(device);
+    let mut list: Vec<(u32, u32)> = Vec::new();
+    let mut index = 0u32;
+    loop {
+        let mut mode = DEVMODEW::empty();
+        if unsafe { EnumDisplaySettingsExW(wide.as_ptr(), index, &mut mode, 0) } == 0 {
+            break;
+        }
+        index += 1;
+        if index > 4096 {
+            break;
+        }
+        let size = (mode.dmPelsWidth, mode.dmPelsHeight);
+        if size.0 < 320 || size.1 < 200 {
+            continue;
+        }
+        if !list.contains(&size) {
+            list.push(size);
+        }
+    }
+    list
+}
+
 /// Переключить режим дисплея. `fixed` — DMDFO_STRETCH / DMDFO_DEFAULT.
 pub fn set_mode(
     device: &str,

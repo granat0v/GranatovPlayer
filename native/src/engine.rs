@@ -16,6 +16,8 @@ pub struct Applied {
 
 pub struct Engine {
     pub monitors: Vec<Monitor>,
+    /// Режимы, которые драйвер реально предлагает основному дисплею.
+    pub modes: Vec<(u32, u32)>,
     pub applied: Option<Applied>,
     pub gamma: u32,
     pub error: Option<String>,
@@ -26,12 +28,14 @@ impl Engine {
     pub fn new() -> Self {
         let mut engine = Engine {
             monitors: sys::monitors(),
+            modes: Vec::new(),
             applied: None,
             gamma: 100,
             error: None,
             ramps: HashMap::new(),
         };
         engine.recover();
+        engine.refresh();
         engine
     }
 
@@ -49,6 +53,10 @@ impl Engine {
 
     pub fn refresh(&mut self) {
         self.monitors = sys::monitors();
+        self.modes = self
+            .primary()
+            .map(|monitor| sys::available_modes(&monitor.device))
+            .unwrap_or_default();
     }
 
     pub fn primary(&self) -> Option<&Monitor> {
@@ -58,23 +66,46 @@ impl Engine {
             .or_else(|| self.monitors.first())
     }
 
-    /// Целевое разрешение картинки: 4:3, которое ложится по высоте панели.
+    /// Целевое разрешение картинки: 4:3, которое ложится по высоте панели
+    /// и обязательно есть в списке режимов драйвера.
     pub fn fit(&self, base_res: &str) -> (u32, u32) {
         let monitor = match self.primary() {
             Some(monitor) => monitor,
             None => return (1280, 960),
         };
-        if let Some((width, height)) = parse_res(base_res) {
-            if width * 3 == height * 4 {
-                return (width, height);
+        let wanted = match parse_res(base_res).filter(|(width, height)| width * 3 == height * 4) {
+            Some(wanted) => wanted,
+            None => {
+                let height = monitor.height.max(480);
+                let mut width = (height * 4 / 3) as u32;
+                if width > monitor.width {
+                    width = (monitor.width * 3 / 4) as u32;
+                }
+                (round_to_even(width), round_to_even(height))
+            }
+        };
+        let four_three: Vec<(u32, u32)> = self
+            .modes
+            .iter()
+            .copied()
+            .filter(|(width, height)| width * 3 == height * 4)
+            .filter(|(width, _)| *width <= monitor.width + 1)
+            .collect();
+        if four_three.is_empty() {
+            return wanted;
+        }
+        let wanted_area = wanted.0 * wanted.1;
+        // Самый близкий по площади 4:3 из доступных — тогда смена режима не свалится в код -2.
+        let mut best = four_three[0];
+        let mut best_diff = (best.0 * best.1).abs_diff(wanted_area);
+        for mode in four_three.iter().skip(1) {
+            let diff = (mode.0 * mode.1).abs_diff(wanted_area);
+            if diff < best_diff {
+                best = *mode;
+                best_diff = diff;
             }
         }
-        let height = monitor.height.max(480);
-        let mut width = (height * 4 / 3) as u32;
-        if width > monitor.width {
-            width = (monitor.width * 3 / 4) as u32;
-        }
-        (round_to_even(width), round_to_even(height))
+        best
     }
 
     /// Включить растяг: 4:3 + растянутый вывод панели + цветокор игры.
