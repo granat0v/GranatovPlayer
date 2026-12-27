@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![allow(dead_code)]
 
+mod dump;
 mod engine;
 mod hotkey;
 mod store;
@@ -32,6 +33,24 @@ fn main() -> eframe::Result<()> {
     if args.iter().any(|arg| arg == "--check") {
         std::process::exit(run_check());
     }
+    let dump_path = arg_value(&args, "--render-dump");
+    if let Some(path) = dump_path.clone() {
+        let size = window_size(&args);
+        let mut app = App::build();
+        if args.iter().any(|arg| arg == "--demo") {
+            app.demo();
+        }
+        match dump::render(&mut app, size[0] as u32, size[1] as u32, &path) {
+            Ok(()) => {
+                println!("сохранено: {path}");
+                std::process::exit(0);
+            }
+            Err(err) => {
+                log_line(&format!("рендер не удался: {err}"));
+                std::process::exit(2);
+            }
+        }
+    }
 
     let guard = sys::InstanceGuard::acquire("grtvSprain-native-single");
     if guard.is_none() {
@@ -58,6 +77,15 @@ fn main() -> eframe::Result<()> {
         log_line(&format!("окно не открылось: {err}"));
     }
     result
+}
+
+fn arg_value(args: &[String], flag: &str) -> Option<String> {
+    for (index, arg) in args.iter().enumerate() {
+        if arg == flag {
+            return args.get(index + 1).cloned();
+        }
+    }
+    None
 }
 
 fn window_size(args: &[String]) -> [f32; 2] {
@@ -206,7 +234,10 @@ impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         install_fonts(&cc.egui_ctx);
         install_style(&cc.egui_ctx);
+        App::build()
+    }
 
+    fn build() -> Self {
         let store = store::Store::load();
         let engine = engine::Engine::new();
         let hotkey = match hotkey::Hotkey::start(&store.settings.hotkey) {
@@ -234,6 +265,38 @@ impl App {
             error: hotkey_error,
             anim: 0.0,
         }
+    }
+
+    /// Состояние «растяг включён» для скриншотов: движок при этом не трогаем.
+    fn demo(&mut self) {
+        let device = sys::default_device();
+        self.engine.applied = Some(engine::Applied {
+            method: "режим 4:3 + растянутый вывод".to_string(),
+            from: "1920×1080".to_string(),
+            to: "1280×960".to_string(),
+            device,
+            monitor: "DISPLAY1".to_string(),
+            saturation: 140,
+        });
+        self.engine.gamma = 140;
+        let index = self.store.settings.active_index();
+        if let Some(game) = self.store.settings.games.get_mut(index) {
+            game.saturation = 140;
+            game.enabled = true;
+        }
+        self.status = "Растяг включён · 1280×960".to_string();
+        self.foreground = Some("cs2.exe".to_string());
+        self.anim = 1.0;
+    }
+
+    fn draw(&mut self, ctx: &egui::Context) {
+        self.pump_events();
+        let target = if self.stretched() { 1.0 } else { 0.0 };
+        self.anim = ctx.animate_value_with_time(egui::Id::new("stretch-anim"), target, 0.28);
+        self.top_bar(ctx);
+        self.status_bar(ctx);
+        self.left_rail(ctx);
+        self.central(ctx);
     }
 
     fn base(&self) -> (u32, u32) {
@@ -772,13 +835,7 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.pump_events();
-        let target = if self.stretched() { 1.0 } else { 0.0 };
-        self.anim = ctx.animate_value_with_time(egui::Id::new("stretch-anim"), target, 0.28);
-        self.top_bar(ctx);
-        self.status_bar(ctx);
-        self.left_rail(ctx);
-        self.central(ctx);
+        self.draw(ctx);
         ctx.request_repaint_after(Duration::from_millis(220));
     }
 }
