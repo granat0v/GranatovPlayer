@@ -319,6 +319,11 @@ fn header(app: &mut App, ui: &mut Ui) {
         None => ("Нет игры".to_string(), String::new(), String::new(), false),
     };
     let focused = app.foreground_game().is_some();
+    let unknown_foreground = app.foreground.clone().filter(|process| {
+        !process.eq_ignore_ascii_case("grtvsprain.exe")
+            && app.store.settings.game_by_process(process).is_none()
+    });
+    let mut add_foreground = false;
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
             ui.label(t::title(name));
@@ -336,8 +341,20 @@ fn header(app: &mut App, ui: &mut Ui) {
             if installed {
                 t::chip(ui, "найдена", t::Tone::Neutral);
             }
+            if let Some(process) = &unknown_foreground {
+                let label = format!("добавить {process}");
+                if t::mini_button(ui, &label)
+                    .on_hover_text("Сделать профиль из активного окна")
+                    .clicked()
+                {
+                    add_foreground = true;
+                }
+            }
         });
     });
+    if add_foreground {
+        app.add_foreground();
+    }
 }
 
 fn control_card(app: &mut App, ui: &mut Ui) {

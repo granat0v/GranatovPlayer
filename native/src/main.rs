@@ -321,6 +321,31 @@ impl App {
         }
     }
 
+    /// Добавить процесс из активного окна как профиль игры.
+    fn add_foreground(&mut self) {
+        let process = match self.foreground.clone() {
+            Some(process) => process,
+            None => return,
+        };
+        if process.eq_ignore_ascii_case("grtvsprain.exe") {
+            self.status = "Это окно самого grtvSprain".to_string();
+            return;
+        }
+        let name = store::pretty_name(&process);
+        self.store.settings.apply_found(&name, &process, "", "окно");
+        if let Some(game) = self
+            .store
+            .settings
+            .games
+            .iter()
+            .find(|game| game.exe.iter().any(|exe| exe.eq_ignore_ascii_case(&process)))
+        {
+            self.store.settings.active_game = game.id.clone();
+        }
+        self.store.save();
+        self.status = format!("Добавлено: {name}");
+    }
+
     fn start_scan(&mut self) {
         if self.scanning {
             return;

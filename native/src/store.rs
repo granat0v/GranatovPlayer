@@ -165,6 +165,30 @@ impl Settings {
     }
 }
 
+/// `escape-from-tarkov.exe` → `Escape From Tarkov`.
+pub fn pretty_name(exe: &str) -> String {
+    let base = exe
+        .trim_end_matches(".exe")
+        .trim_end_matches(".EXE")
+        .replace(['-', '_'], " ");
+    let mut result = String::new();
+    for word in base.split_whitespace() {
+        if !result.is_empty() {
+            result.push(' ');
+        }
+        let mut letters = word.chars();
+        if let Some(first) = letters.next() {
+            result.extend(first.to_uppercase());
+            result.push_str(&letters.as_str().to_lowercase());
+        }
+    }
+    if result.is_empty() {
+        exe.to_string()
+    } else {
+        result
+    }
+}
+
 /// Две буквы для значка игры: первые буквы слов, иначе первые два символа.
 pub fn letters_of(name: &str) -> String {
     let words: Vec<&str> = name
