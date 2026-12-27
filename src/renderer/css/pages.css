@@ -322,7 +322,12 @@
   display: grid;
   place-items: center;
 }
+.preview {
+  --sat: none;
+}
 .preview__frame {
+  filter: var(--sat, none);
+  transition: filter 0.3s var(--ease);
   position: relative;
   height: 100%;
   width: 75%;

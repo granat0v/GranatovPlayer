@@ -398,7 +398,7 @@ class Engine {
     };
   }
 
-  /** Цветокор: матрица насыщенности на весь экран (Magnification API). */
+  /** Цветокор: гамма-таблица дисплея — её применяет скан-аут GPU, кадры не страдают. */
   async applyColor(percent) {
     const value = Math.max(0, Math.min(200, Math.round(Number(percent) || 100)));
     if (value === 100) {

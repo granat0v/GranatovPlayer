@@ -183,13 +183,18 @@
       satBadge.textContent = changed ? `${sat > 100 ? '+' : ''}${sat - 100}%` : 'как есть';
       satBadge.classList.toggle('tag--accent', changed);
     }
+    {
+      // Живое превью цветокора: та же логика, что и у гамма-таблицы, но в CSS.
+      const value = sat < 100 ? 0.3 + 0.7 * (sat / 100) : sat > 100 ? 1 + 0.9 * ((sat - 100) / 100) : 1;
+      preview.style.setProperty('--sat', sat === 100 ? 'none' : `saturate(${value.toFixed(2)})`);
+    }
     const satHint = $('satHint');
     if (satHint) {
       satHint.textContent = GS.state.colorOk === false
-        ? 'Этот драйвер не дал менять насыщенность. Растяг работает без цветокора.'
+        ? 'Драйвер не отдаёт гамма-таблицу дисплея. Растяг работает без цветокора.'
         : perGame
-          ? 'У каждой игры своя насыщенность. Применяется вместе с растягом, в оконном и безрамочном режиме.'
-          : 'Одна насыщенность для всех игр. Применяется вместе с растягом, в оконном и безрамочном режиме.';
+          ? 'У каждой игры своя насыщенность. Включается вместе с растягом и снимается при выходе.'
+          : 'Одна насыщенность на все игры. Держится всегда, пока вы не вернёте 100 %.';
     }
 
     if (!document.body.classList.contains('is-rendering')) {
@@ -437,7 +442,7 @@
 
   const renderAbout = () => {
     const info = GS.state.info || {};
-    $('aboutVer').textContent = info.version || GS.state.version || '1.1.2';
+    $('aboutVer').textContent = info.version || GS.state.version || '1.1.3';
     $('factElectron').textContent = String(info.electron || (GS.api.versions && GS.api.versions.electron) || '—').replace(' (preview)', '');
     $('factOs').textContent = info.osVersion || (GS.api.platform === 'win32' ? 'Windows' : GS.api.platform);
   };

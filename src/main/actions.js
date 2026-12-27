@@ -117,8 +117,22 @@ function createActions(deps) {
     return result;
   };
 
+  /* Цветокор живёт в гамма-таблице дисплея: в режиме «везде» держим его всегда,
+     в режиме «эта игра» — только пока растяг включён. Иначе настройка выглядит мёртвой. */
+  const applyColorSetting = async () => {
+    const settings = store.settings;
+    const value =
+      settings.saturationScope === 'all'
+        ? settings.saturationAll
+        : engine.stretched
+          ? saturationFor(settings.activeGameId)
+          : 100;
+    return engine.applyColor(value);
+  };
+
   const releaseStretch = async ({ silent = false } = {}) => {
     const result = await engine.release({ silent });
+    await applyColorSetting();
     if (!silent) pushState();
     return result;
   };
@@ -172,13 +186,13 @@ function createActions(deps) {
         'baseRes' in patchObject ||
         'baseMode' in patchObject ||
         'displayId' in patchObject ||
-        'stretchDesktop' in patchObject ||
-        'saturationAll' in patchObject ||
-        'saturationScope' in patchObject ||
-        'stretchScope' in patchObject ||
-        'games' in patchObject)
+        'stretchDesktop' in patchObject)
     ) {
       await applyStretch({ gameId: engine.current ? engine.current.gameId : next.activeGameId, reason: engine.current ? engine.current.reason : 'manual' });
+    }
+
+    if ('saturationAll' in patchObject || 'saturationScope' in patchObject || 'games' in patchObject) {
+      await applyColorSetting();
     }
 
     // Настройки могли включить авто-растяг или сменить область — будим наблюдатель.
@@ -370,6 +384,7 @@ function createActions(deps) {
   return {
     info,
     snapshot,
+    applyColorSetting,
     pushState,
     patch,
     selectGame,

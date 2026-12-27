@@ -127,6 +127,14 @@ const bootstrap = async () => {
 
   await engine.init();
   actions.registerHotkeys();
+  // Сохранённый цветокор в режиме «везде» должен работать сразу после запуска.
+  try {
+    await actions.applyColorSetting();
+  } catch (error) {
+    log('цветокор: ' + error.message);
+  }
+  // Окно могло стартовать спрятанным в трей — тогда опрос фокуса сразу ленивый.
+  if (win && !win.isVisible()) watcher.setPaused(true);
   watcher.start();
   actions.pushState();
   log('движок готов: дисплеев ' + engine.monitors.length + ', растяг ' + (engine.stretched ? 'включён' : 'выключен'));

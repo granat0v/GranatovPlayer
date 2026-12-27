@@ -99,6 +99,15 @@ try {
   await new Promise((r) => setTimeout(r, 700));
   await shot(page, '09-nav-collapsed.png');
 
+  // Цветокор на 160 %: превью показывает насыщенность сразу
+  await page.evaluate(async () => {
+    document.body.classList.remove('nav-collapsed');
+    await window.GS.app.patch({ saturationAll: 160, saturationScope: 'all' });
+    window.GS.app.setPage('stretch');
+  });
+  await new Promise((r) => setTimeout(r, 800));
+  await shot(page, '10-color.png');
+
   // Состояние движка рядом со снимками — читаем данные, а не «на глаз»
   const diag = await page.evaluate(() => ({
     page: document.querySelector('.page.is-active')?.dataset.page,

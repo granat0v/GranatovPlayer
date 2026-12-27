@@ -28,7 +28,7 @@ class Watcher {
   start() {
     if (this.running) return;
     this.running = true;
-    this.loop();
+    this.schedule(0);
   }
 
   stop() {
@@ -44,10 +44,19 @@ class Watcher {
     const next = !!paused;
     if (this.paused === next) return;
     this.paused = next;
+    this.schedule(0);
+  }
+
+  /* Один таймер на наблюдатель: любая перепланировка сначала снимает старый.
+     Раньше здесь можно было запустить второй цикл, и цепочки опроса
+     размножались — PowerShell опрашивался всё чаще и просаживал FPS. */
+  schedule(delay) {
     if (!this.running) return;
     if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    this.loop();
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.loop();
+    }, delay);
   }
 
   /** Редкий опрос нужен только когда никто не смотрит на окно и авто-растяг выключен. */
@@ -60,18 +69,15 @@ class Watcher {
 
   /** Настройки поменялись: если темп был ленивым, возвращаем обычный. */
   nudge(force) {
-    if (!this.running) return;
     if (this.idle && !force) return;
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    this.loop();
+    this.schedule(0);
   }
 
   async loop() {
-    if (!this.running) return;
+    if (!this.running || this.busy) return;
     await this.tick();
     if (!this.running) return;
-    this.timer = setTimeout(() => this.loop(), this.idle ? IDLE_MS : POLL_MS);
+    this.schedule(this.idle ? IDLE_MS : POLL_MS);
   }
 
   /** Игра, чей exe сейчас в фокусе. */

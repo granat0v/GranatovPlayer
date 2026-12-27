@@ -263,33 +263,22 @@ public static class GrtvDisplay
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowTextW(IntPtr hWnd, StringBuilder text, int count);
 
-    // ─────────── цветокор: матрица насыщенности ───────────
-    [StructLayout(LayoutKind.Sequential)]
-    public struct MAGCOLOREFFECT
-    {
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 25)] public float[] transform;
-    }
+    // ─────────── цветокор: гамма-таблица дисплея ───────────
+    // Матрицу насыщенности Windows отдать не может, а полноэкранный магнификатор
+    // (MagSetFullscreenColorEffect) заставляет DWM перерисовывать весь экран —
+    // в играх это минус десятки кадров. Поэтому цветокор идёт через аппаратную
+    // гамма-таблицу вывода: её применяет скан-аут GPU, кадры не страдают.
+    [DllImport("gdi32.dll")]
+    private static extern bool SetDeviceGammaRamp(IntPtr hdc, ushort[] ramp);
 
-    [DllImport("Magnification.dll")]
-    private static extern bool MagInitialize();
+    [DllImport("gdi32.dll")]
+    private static extern bool GetDeviceGammaRamp(IntPtr hdc, [In, Out] ushort[] ramp);
 
-    [DllImport("Magnification.dll")]
-    private static extern bool MagUninitialize();
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreateDC(string driver, string device, string port, IntPtr init);
 
-    [DllImport("Magnification.dll")]
-    private static extern bool MagSetFullscreenColorEffect(ref MAGCOLOREFFECT effect);
-
-    [DllImport("Magnification.dll")]
-    private static extern bool MagSetFullscreenTransform(float scale, int offsetX, int offsetY);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr LoadLibraryW(string name);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Ansi)]
-    private static extern IntPtr GetProcAddress(IntPtr module, string name);
-
-    [DllImport("kernel32.dll")]
-    private static extern bool FreeLibrary(IntPtr module);
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteDC(IntPtr hdc);
 
     // ─────────── DTO для JSON ───────────
     public class MonitorDto
@@ -731,58 +720,59 @@ public static class GrtvDisplay
         public string detail;
     }
 
-    private static bool magReady = false;
+    /* Снимок исходной таблицы: возвращаем ровно её, чтобы не терять калибровку
+       монитора и настройки ночного света. */
+    private static readonly Dictionary<string, ushort[]> colorRamps = new Dictionary<string, ushort[]>();
+    // Трогали ли мы таблицу в этом процессе: если нет — нечего и возвращать,
+    // иначе затрём чужую калибровку (f.lux, ночной свет, профиль монитора).
+    private static bool colorTouched = false;
 
-    /* Полноэкранный конвейер магнификатора без зума: только он принимает
-       цветовую матрицу, отдельного API для насыщенности в Windows нет. */
-    private static bool EnsureMagnifier()
+    private static string[] ColorDevices()
     {
-        if (magReady) return true;
+        List<string> names = new List<string>();
         try
         {
-            if (!MagInitialize()) return false;
-            MagSetFullscreenTransform(1f, 0, 0);
-            magReady = true;
-            return true;
+            foreach (MonitorDto monitor in Monitors())
+            {
+                if (String.IsNullOrEmpty(monitor.gdi)) continue;
+                if (!names.Contains(monitor.gdi)) names.Add(monitor.gdi);
+            }
         }
         catch
         {
-            return false;
+            /* мониторы могут не ответить — берём стандартные имена */
         }
+        if (names.Count == 0)
+        {
+            for (int i = 1; i <= 4; i++) names.Add("\\\\.\\DISPLAY" + i);
+        }
+        return names.ToArray();
     }
 
-    private static MAGCOLOREFFECT Identity()
+    private static ushort RampValue(double value)
     {
-        MAGCOLOREFFECT effect = new MAGCOLOREFFECT();
-        effect.transform = new float[25];
-        effect.transform[0] = 1f;
-        effect.transform[6] = 1f;
-        effect.transform[12] = 1f;
-        effect.transform[18] = 1f;
-        effect.transform[24] = 1f;
-        return effect;
+        if (value < 0) value = 0;
+        if (value > 1) value = 1;
+        return (ushort)Math.Round(value * 65535.0);
     }
 
-    private static MAGCOLOREFFECT SaturationMatrix(float s)
+    /* Сжимаем или растягиваем каждый канал вокруг середины: ниже 100 % цвет
+       «выцветает», выше — становится сочнее. Линейно, поэтому средние тона
+       не съезжают, а картинка остаётся такой же яркой. */
+    private static ushort[] BuildRamp(ushort[] original, int percent)
     {
-        float inv = 1f - s;
-        float lr = 0.2126f;
-        float lg = 0.7152f;
-        float lb = 0.0722f;
-        MAGCOLOREFFECT e = Identity();
-        e.transform[0] = lr * inv + s;
-        e.transform[1] = lg * inv;
-        e.transform[2] = lb * inv;
-        e.transform[5] = lr * inv;
-        e.transform[6] = lg * inv + s;
-        e.transform[7] = lb * inv;
-        e.transform[10] = lr * inv;
-        e.transform[11] = lg * inv;
-        e.transform[12] = lb * inv + s;
-        return e;
+        double k = percent / 100.0;
+        double scale = k <= 1.0 ? 0.35 + 0.65 * k : 1.0 + 0.9 * (k - 1.0);
+        ushort[] ramp = new ushort[768];
+        for (int i = 0; i < 768; i++)
+        {
+            double baseValue = original != null ? original[i] / 65535.0 : (i % 256) / 255.0;
+            ramp[i] = RampValue(0.5 + (baseValue - 0.5) * scale);
+        }
+        return ramp;
     }
 
-    /* 100 — как есть, 0 — ч/б, 200 — двойная насыщенность. */
+    /* 100 — как есть, 0 — почти ч/б, 200 — максимальная сочность. */
     public static ColorResult SetSaturation(int percent)
     {
         ColorResult result = new ColorResult();
@@ -791,15 +781,35 @@ public static class GrtvDisplay
         result.value = percent;
         try
         {
-            if (!EnsureMagnifier())
+            int applied = 0;
+            string problem = null;
+            foreach (string device in ColorDevices())
             {
-                result.ok = false;
-                result.detail = "магнификатор недоступен";
-                return result;
+                IntPtr dc = CreateDC(null, device, null, IntPtr.Zero);
+                if (dc == IntPtr.Zero) continue;
+                try
+                {
+                    ushort[] original;
+                    if (!colorRamps.TryGetValue(device, out original))
+                    {
+                        original = new ushort[768];
+                        if (!GetDeviceGammaRamp(dc, original)) original = null;
+                        colorRamps[device] = original;
+                    }
+                    if (SetDeviceGammaRamp(dc, BuildRamp(original, percent)))
+                    {
+                        applied++;
+                        colorTouched = true;
+                    }
+                    else problem = "драйвер не принял гамма-таблицу";
+                }
+                finally
+                {
+                    DeleteDC(dc);
+                }
             }
-            MAGCOLOREFFECT effect = SaturationMatrix(percent / 100f);
-            result.ok = MagSetFullscreenColorEffect(ref effect);
-            result.detail = result.ok ? "ok" : "MagSetFullscreenColorEffect отказал";
+            result.ok = applied > 0;
+            result.detail = result.ok ? "gamma:" + applied : (problem ?? "дисплеи не найдены");
         }
         catch (Exception error)
         {
@@ -813,18 +823,33 @@ public static class GrtvDisplay
     {
         ColorResult result = new ColorResult();
         result.value = 100;
+        if (!colorTouched && colorRamps.Count == 0)
+        {
+            result.ok = true;
+            result.detail = "не применялось";
+            return result;
+        }
         try
         {
-            if (!magReady)
+            // Возвращаем снимок, а если его нет (прошлый запуск упал) — линейную
+            // таблицу, чтобы на экране не осталось чужой «сочности».
+            foreach (string device in ColorDevices())
             {
-                result.ok = true;
-                result.detail = "не применялось";
-                return result;
+                IntPtr dc = CreateDC(null, device, null, IntPtr.Zero);
+                if (dc == IntPtr.Zero) continue;
+                try
+                {
+                    ushort[] ramp;
+                    if (!colorRamps.TryGetValue(device, out ramp) || ramp == null) ramp = BuildRamp(null, 100);
+                    SetDeviceGammaRamp(dc, ramp);
+                }
+                finally
+                {
+                    DeleteDC(dc);
+                }
             }
-            MAGCOLOREFFECT identity = Identity();
-            MagSetFullscreenColorEffect(ref identity);
-            MagUninitialize();
-            magReady = false;
+            colorRamps.Clear();
+            colorTouched = false;
             result.ok = true;
             result.detail = "ok";
         }
@@ -836,23 +861,26 @@ public static class GrtvDisplay
         return result;
     }
 
-    /* Без инициализации: проверяем только наличие Magnification.dll. */
+    /* Проверяем, что драйвер вообще отдаёт гамма-таблицу. */
     public static bool ColorAvailable()
     {
-        IntPtr module = IntPtr.Zero;
         try
         {
-            module = LoadLibraryW("Magnification.dll");
-            if (module == IntPtr.Zero) return false;
-            return GetProcAddress(module, "MagSetFullscreenColorEffect") != IntPtr.Zero;
+            IntPtr dc = CreateDC(null, "\\\\.\\DISPLAY1", null, IntPtr.Zero);
+            if (dc == IntPtr.Zero) return false;
+            try
+            {
+                ushort[] ramp = new ushort[768];
+                return GetDeviceGammaRamp(dc, ramp);
+            }
+            finally
+            {
+                DeleteDC(dc);
+            }
         }
         catch
         {
             return false;
-        }
-        finally
-        {
-            if (module != IntPtr.Zero) FreeLibrary(module);
         }
     }
 
