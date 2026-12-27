@@ -800,6 +800,39 @@ fn run_selftest() -> i32 {
     }
     lines.push(format!("масштаб панели: {}", sys::display_config_summary(&monitor.device)));
 
+    // Пробуем растяг через DisplayConfig на живом адаптере: путь записи
+    // объединений в MODE_INFO проверяется только так.
+    let scaling_before = sys::display_scaling(&monitor.device);
+    let attempt = sys::set_stretch(
+        &monitor.device,
+        monitor.width,
+        monitor.height,
+        sys::DISPLAYCONFIG_SCALING_STRETCHED,
+    );
+    let scaling_after = sys::display_scaling(&monitor.device);
+    lines.push(format!(
+        "растяг через DisplayConfig: {} (масштаб был {:?}, стал {:?})",
+        match &attempt {
+            Ok(()) => "принят".to_string(),
+            Err(err) => err.clone(),
+        },
+        scaling_before,
+        scaling_after
+    ));
+    let restored = sys::restore_config(
+        &monitor.device,
+        monitor.native_width.max(monitor.width),
+        monitor.native_height.max(monitor.height),
+        scaling_before,
+    );
+    lines.push(format!(
+        "возврат масштаба: {}",
+        match restored {
+            Ok(()) => "выполнен".to_string(),
+            Err(err) => err,
+        }
+    ));
+
     engine.reset_gamma();
     let restored = sys::read_gamma(&monitor.device);
     if let (Some(before), Some(after)) = (&original, &restored) {
