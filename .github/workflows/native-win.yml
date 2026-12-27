@@ -78,7 +78,7 @@ jobs:
           Stop-Process -Id $p.Id -Force
 
       - name: Скриншот окна
-        if: inputs.shot
+        if: hashFiles('.ci-shot') != ''
         shell: pwsh
         run: |
           $exe = Resolve-Path 'native/target/release/grtvsprain.exe'
