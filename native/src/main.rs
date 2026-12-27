@@ -148,10 +148,7 @@ fn window_icon() -> egui::IconData {
         height: 1,
     };
     let bytes = include_bytes!("../assets/icon.png");
-    let decoder = match png::Decoder::new(std::io::Cursor::new(&bytes[..])) {
-        Ok(decoder) => decoder,
-        Err(_) => return fallback,
-    };
+    let decoder = png::Decoder::new(std::io::Cursor::new(&bytes[..]));
     let mut reader = match decoder.read_info() {
         Ok(reader) => reader,
         Err(_) => return fallback,
