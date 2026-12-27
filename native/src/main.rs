@@ -466,6 +466,24 @@ impl App {
     fn demo(&mut self) {
         self.headless = true;
         let device = sys::default_device();
+        // Для скриншота показываем обычный ноутбук 1920×1080, а не экран сборочной машины.
+        self.engine.monitors = vec![sys::Monitor {
+            device: device.clone(),
+            name: "DISPLAY1".to_string(),
+            width: 1920,
+            height: 1080,
+            refresh: 144,
+            primary: true,
+            fixed_output: 0,
+            native_width: 1920,
+            native_height: 1080,
+        }];
+        self.engine.modes = vec![
+            (1024, 768),
+            (1280, 960),
+            (1440, 1080),
+            (1920, 1080),
+        ];
         self.engine.applied = Some(engine::Applied {
             method: "режим 4:3 + растянутый вывод".to_string(),
             from: "1920×1080".to_string(),
@@ -671,7 +689,7 @@ impl App {
                         let width = 240.0;
                         let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 30.0), egui::Sense::hover());
                         let fill = if stretched {
-                            lerp_color(PILL_ON, OK, accent_t)
+                            lerp_color(Color32::from_rgb(24, 28, 34), PILL_ON, accent_t)
                         } else {
                             Color32::from_rgb(28, 31, 41)
                         };
@@ -687,7 +705,7 @@ impl App {
                             Align2::LEFT_CENTER,
                             label,
                             FontId::new(12.0, FontFamily::Proportional),
-                            TEXT,
+                            if stretched { OK } else { TEXT },
                         );
                     });
                 });
