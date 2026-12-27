@@ -216,7 +216,7 @@ fn game_row(
     ui.painter().text(
         egui::pos2(rect.left() + 14.0, rect.center().y),
         egui::Align2::LEFT_CENTER,
-        letters,
+        letters.to_uppercase(),
         FontId::new(9.5, t::semi()),
         if selected {
             t::ACCENT_TEXT
@@ -302,7 +302,7 @@ fn hero(app: &mut App, ui: &mut Ui) {
     let mut toggle = false;
     let mut add = false;
 
-    t::row(ui, 66.0, |ui| {
+    t::row(ui, 54.0, |ui| {
         ui.vertical(|ui| {
             ui.label(t::display(name));
             ui.add_space(3.0);
@@ -324,7 +324,7 @@ fn hero(app: &mut App, ui: &mut Ui) {
             });
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let label = if stretched { "Вернуть как было" } else { "Растянуть" };
+            let label = if stretched { "Вернуть" } else { "Растянуть" };
             if t::primary_button(ui, label, true).clicked() {
                 toggle = true;
             }
@@ -428,7 +428,7 @@ fn color_section(app: &mut App, ui: &mut Ui) {
     let mut probe = false;
     let repairs = app.engine.gamma_repairs;
 
-    t::section(ui, "Цвет", Some("гамма-таблица"), |ui| {
+    t::section(ui, "Цвет", Some("гамма"), |ui| {
         t::row(ui, 46.0, |ui| {
             ui.label(
                 RichText::new(format!("{saturation}"))
@@ -514,7 +514,7 @@ fn behaviour_section(app: &mut App, ui: &mut Ui) {
     let base_mode = app.store.settings.base_mode.clone();
     let base_res = app.store.settings.base_res.clone();
 
-    t::section(ui, "Поведение", Some("игры и бинды"), |ui| {
+    t::section(ui, "Поведение", None, |ui| {
         changed |= t::setting_row(
             ui,
             "Растягивать при входе в игру",
@@ -616,7 +616,7 @@ fn diagnostics(app: &mut App, ui: &mut Ui) {
         .map(|monitor| crate::sys::display_config_summary(&monitor.device))
         .unwrap_or_else(|| "—".to_string());
 
-    t::section(ui, "Служебное", Some("для проверки"), |ui| {
+    t::section(ui, "Служебное", None, |ui| {
         egui::CollapsingHeader::new(
             RichText::new("Диагностика моста к дисплею")
                 .size(11.0)

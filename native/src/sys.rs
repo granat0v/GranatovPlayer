@@ -512,7 +512,8 @@ pub const DISPLAYCONFIG_SCALING_IDENTITY: u32 = 1;
 pub const DISPLAYCONFIG_SCALING_STRETCHED: u32 = 3;
 pub const DISPLAYCONFIG_SCALING_ASPECT: u32 = 4;
 
-const QDC_ALL_PATHS: u32 = 0x1;
+// QDC_ALL_PATHS (0x1) и QDC_ONLY_ACTIVE_PATHS (0x2) вместе не принимаются:
+// GetDisplayConfigBufferSizes отвечает 87. Берём только активные пути.
 const QDC_ONLY_ACTIVE_PATHS: u32 = 0x2;
 const SDC_TOPOLOGY_SUPPLIED: u32 = 0x10;
 const SDC_USE_SUPPLIED_DISPLAY_CONFIG: u32 = 0x20;
@@ -678,7 +679,7 @@ fn path_device_name(source: &PathSource) -> String {
 
 /// Полная конфигурация дисплеев: пути и режимы, как их видит Windows.
 fn query_config() -> Result<(Vec<DisplayPath>, Vec<ModeInfo>), String> {
-    let flags = QDC_ALL_PATHS | QDC_ONLY_ACTIVE_PATHS;
+    let flags = QDC_ONLY_ACTIVE_PATHS;
     let (mut path_count, mut mode_count) = (0u32, 0u32);
     let code = unsafe { GetDisplayConfigBufferSizes(flags, &mut path_count, &mut mode_count) };
     if code != 0 {

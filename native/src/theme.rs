@@ -26,7 +26,7 @@ pub const ON: Color32 = Color32::from_rgb(61, 214, 140);
 pub const DANGER: Color32 = Color32::from_rgb(229, 112, 110);
 
 pub const GAP: f32 = 8.0;
-pub const EYEBROW: f32 = 84.0;
+pub const EYEBROW: f32 = 110.0;
 
 // ── типографика ────────────────────────────────────────────────────────────
 pub fn semi() -> FontFamily {

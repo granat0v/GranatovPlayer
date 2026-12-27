@@ -10,7 +10,7 @@ use egui::{Color32, FontId, Stroke, Vec2};
 
 const LIFE: f32 = 2.4;
 /// Размер плашки: содержимое рисуется в это окно целиком, без полей.
-pub const TOAST_SIZE: Vec2 = Vec2::new(336.0, 58.0);
+pub const TOAST_SIZE: Vec2 = Vec2::new(356.0, 62.0);
 
 pub fn draw(app: &mut App, ctx: &egui::Context) {
     if !app.store.settings.overlay || app.headless {
@@ -132,14 +132,14 @@ pub fn paint(ui: &mut egui::Ui, title: &str, note: &str, alpha: f32) {
         egui::pos2(rect.left() + 27.0, rect.center().y - 8.0),
         egui::Align2::LEFT_CENTER,
         title,
-        FontId::new(12.5, t::semi()),
+        FontId::new(13.0, t::semi()),
         tint(235, 237, 241, 1.0),
     );
     painter.text(
         egui::pos2(rect.left() + 27.0, rect.center().y + 9.0),
         egui::Align2::LEFT_CENTER,
         note,
-        FontId::new(10.5, egui::FontFamily::Proportional),
+        FontId::new(11.0, egui::FontFamily::Proportional),
         tint(146, 152, 162, 1.0),
     );
 
