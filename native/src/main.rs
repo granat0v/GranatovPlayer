@@ -25,9 +25,18 @@ const OK: Color32 = Color32::from_rgb(55, 214, 122);
 const PILL_ON: Color32 = Color32::from_rgb(24, 54, 40);
 
 fn main() -> eframe::Result<()> {
+    std::panic::set_hook(Box::new(|info| {
+        log_line(&format!("паника: {info}"));
+    }));
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|arg| arg == "--check") {
+        std::process::exit(run_check());
+    }
+
     let guard = sys::InstanceGuard::acquire("grtvSprain-native-single");
     if guard.is_none() {
         // Второй экземпляр не нужен: окно уже открыто.
+        log_line("второй экземпляр: выходим");
         return Ok(());
     }
     let options = eframe::NativeOptions {
@@ -37,11 +46,115 @@ fn main() -> eframe::Result<()> {
             .with_title("grtvSprain"),
         ..Default::default()
     };
-    eframe::run_native(
+    log_line("старт окна");
+    let result = eframe::run_native(
         "grtvSprain",
         options,
         Box::new(|cc| -> Box<dyn eframe::App> { Box::new(App::new(cc)) }),
-    )
+    );
+    if let Err(err) = &result {
+        log_line(&format!("окно не открылось: {err}"));
+    }
+    result
+}
+
+fn log_line(text: &str) {
+    use std::io::Write;
+    let dir = store::data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("native-log.txt"))
+    {
+        let _ = writeln!(file, "{text}");
+    }
+}
+
+/// Диагностика без окна: мониторы, гамма, активное окно, бинд, шрифт.
+fn run_check() -> i32 {
+    let mut lines: Vec<String> = Vec::new();
+    let mut ok = true;
+
+    let monitors = sys::monitors();
+    lines.push(format!("дисплеев: {}", monitors.len()));
+    for monitor in &monitors {
+        lines.push(format!(
+            "· {} {}×{} @{} Гц primary={} native={}×{} fixed={}",
+            if monitor.name.is_empty() { "дисплей" } else { &monitor.name },
+            monitor.width,
+            monitor.height,
+            monitor.refresh,
+            monitor.primary,
+            monitor.native_width,
+            monitor.native_height,
+            monitor.fixed_output
+        ));
+    }
+    if monitors.is_empty() {
+        ok = false;
+        lines.push("ошибка: нет активных дисплеев".to_string());
+    }
+
+    let device = monitors
+        .first()
+        .map(|monitor| monitor.device.clone())
+        .unwrap_or_else(sys::default_device);
+    match sys::read_gamma(&device) {
+        Some(ramp) => lines.push(format!(
+            "гамма: чтение ок, {} значений, белый={}",
+            ramp.len(),
+            ramp.get(255).copied().unwrap_or(0)
+        )),
+        None => {
+            ok = false;
+            lines.push(format!("гамма: чтение не удалось ({device})"));
+        }
+    }
+
+    lines.push(format!(
+        "активное окно: {}",
+        sys::foreground_process().unwrap_or_else(|| "нет".to_string())
+    ));
+
+    match hotkey::Hotkey::start("F8") {
+        Ok(hotkey) => {
+            lines.push(format!("бинды: F8 зарегистрирован (поток {})", hotkey.thread_id));
+            hotkey.stop();
+        }
+        Err(err) => {
+            ok = false;
+            lines.push(format!("бинды: {err}"));
+        }
+    }
+
+    // Шрифт: проверяем таблицы TTF без паники в egui.
+    let font = include_bytes!("../assets/GolosText.ttf");
+    let tables = if font.len() > 12 {
+        u16::from_be_bytes([font[4], font[5]]) as usize
+    } else {
+        0
+    };
+    if tables >= 8 {
+        lines.push(format!("шрифт: {} таблиц, {} КБ", tables, font.len() / 1024));
+    } else {
+        ok = false;
+        lines.push("шрифт: файл повреждён".to_string());
+    }
+
+    let ctx = egui::Context::default();
+    install_fonts(&ctx);
+    install_style(&ctx);
+    lines.push("тема и шрифт применены к egui".to_string());
+
+    let text = lines.join("\n");
+    let _ = std::fs::write("native-check.txt", &text);
+    println!("{text}");
+    if ok {
+        0
+    } else {
+        1
+    }
 }
 
 struct App {

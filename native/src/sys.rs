@@ -181,6 +181,11 @@ extern "system" {
     fn SetDeviceGammaRamp(hdc: HDC, lpRamp: *const u16) -> BOOL;
 }
 
+/// Имя первого дисплея, если перечисление не вернуло ничего.
+pub fn default_device() -> String {
+    r"\\.\DISPLAY1".to_string()
+}
+
 pub fn to_wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }

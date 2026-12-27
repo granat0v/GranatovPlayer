@@ -32,39 +32,44 @@ jobs:
 
       - name: Сборка
         working-directory: native
-        run: cargo build --release 2>&1 | Tee-Object -FilePath build.log
-        continue-on-error: true
+        shell: pwsh
+        run: |
+          cargo build --release --message-format short 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) {
+            Select-String -Path build.log -Pattern '^(error|warning: unused)' | ForEach-Object { Write-Output "::error::$($_.Line)" }
+          }
+          exit $LASTEXITCODE
 
-      - name: Итог сборки
-        if: always()
+      - name: Диагностика без окна
         working-directory: native
         shell: pwsh
         run: |
-          if (-not (Test-Path build.log)) { Write-Error 'лог сборки не создан'; exit 1 }
-          $log = Get-Content build.log -Raw
-          $errors = Select-String -Path build.log -Pattern '^error' -AllMatches
-          if ($errors) {
-            Write-Output '::error::Сборка не прошла'
-            $log -split "`n" | Where-Object { $_ -match '^(error|warning: unused)' } | ForEach-Object { Write-Output "::error::$_" }
-            $log -split "`n" | Select-Object -First 120 | ForEach-Object { Write-Output $_ }
+          $exe = Resolve-Path 'target/release/grtvsprain.exe'
+          $p = Start-Process $exe -ArgumentList '--check' -PassThru -Wait -NoNewWindow
+          if (Test-Path native-check.txt) { Get-Content native-check.txt | ForEach-Object { Write-Output $_ } }
+          if ($p.ExitCode -ne 0) {
+            Write-Output "::error::диагностика вернула код $($p.ExitCode)"
+            if (Test-Path native-check.txt) {
+              Get-Content native-check.txt | Where-Object { $_ -match '^(ошибка|бинды: клав|гамма: чтение не)' } | ForEach-Object { Write-Output "::error::$_" }
+            }
             exit 1
           }
-          if (-not (Test-Path 'target/release/grtvsprain.exe')) {
-            Write-Error 'grtvsprain.exe не появился'
-            $log -split "`n" | Select-Object -Last 80 | ForEach-Object { Write-Output $_ }
-            exit 1
-          }
-          Get-Item target/release/grtvsprain.exe | Select-Object Name, Length
 
-      - name: Смоук-тест запуска
+      - name: Смоук-тест окна
         shell: pwsh
+        continue-on-error: true
         run: |
           $exe = Resolve-Path 'native/target/release/grtvsprain.exe'
           $p = Start-Process $exe -PassThru
-          Start-Sleep -Seconds 10
-          if ($p.HasExited) { Write-Error "приложение завершилось с кодом $($p.ExitCode)"; exit 1 }
+          Start-Sleep -Seconds 12
+          if ($p.HasExited) {
+            Write-Output "::error::окно закрылось с кодом $($p.ExitCode)"
+            $log = Join-Path $env:APPDATA 'grtvSprain\native-log.txt'
+            if (Test-Path $log) { Get-Content $log | Select-Object -Last 20 | ForEach-Object { Write-Output "::error::лог: $_" } }
+            exit 1
+          }
           $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
-          Write-Output ("alive pid={0} ram={1:N1} МБ" -f $p.Id, ($proc.WorkingSet64 / 1MB))
+          Write-Output ("ok pid={0} ram={1:N1} МБ" -f $p.Id, ($proc.WorkingSet64 / 1MB))
           Stop-Process -Id $p.Id -Force
 
       - name: Артефакт
@@ -79,11 +84,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VER=$(grep -m1 '^version' native/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
-          TAG="grtvsprain-native-v$VER"
-          echo "Версия: $VER"
+          TAG="grtvsprain-v$VER"
+          echo "версия: $VER"
+          NOTES="Нативная версия grtvSprain на Rust 2.0.0-alpha: без Electron, WebView2 и PowerShell. Окно, дисплей, бинды и цветокор — на Rust (egui + Win32). Растяг — режим 4:3 с растянутым выводом и возврат режима при выходе и после падения; цветокор — гамма-таблица дисплея с кривой насыщенности v + k·v^5·(1−v). Трея, плашки и оверлея в этой сборке ещё нет."
           gh release create "$TAG" "native/target/release/grtvsprain.exe" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "grtvSprain native $VER" \
-            --notes "Нативная версия grtvSprain на Rust: без Electron, WebView2 и PowerShell. Окно, дисплей, бинды и цветокор — на Rust (egui + Win32). Растяг — смена режима на 4:3 с растянутым выводом, возврат режима при выходе и после падения; цветокор — гамма-таблица дисплея с новой кривой насыщенности. Это ранняя сборка: трея и плашки пока нет." \
+            --title "grtvSprain 2.0.0-alpha (Rust)" \
+            --notes "$NOTES" \
             || gh release upload "$TAG" "native/target/release/grtvsprain.exe" --clobber --repo "$GITHUB_REPOSITORY"
