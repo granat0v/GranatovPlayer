@@ -46,7 +46,7 @@ pub fn render(app: &mut super::App, width: u32, height: u32, path: &str) -> Resu
 fn apply_textures(textures: &mut HashMap<TextureId, Texture>, delta: &epaint::textures::TexturesDelta) {
     for (id, image_delta) in &delta.set {
         let size = image_delta.image.size();
-        let data = image_delta.image.clone().into_raw();
+        let data = image_pixels(&image_delta.image);
         match image_delta.pos {
             None => {
                 textures.insert(
@@ -75,6 +75,13 @@ fn apply_textures(textures: &mut HashMap<TextureId, Texture>, delta: &epaint::te
     }
     for id in &delta.free {
         textures.remove(id);
+    }
+}
+
+fn image_pixels(image: &egui::ImageData) -> Vec<Color32> {
+    match image {
+        egui::ImageData::Color(color) => color.pixels.clone(),
+        egui::ImageData::Font(font) => font.srgba_pixels(None).collect(),
     }
 }
 
