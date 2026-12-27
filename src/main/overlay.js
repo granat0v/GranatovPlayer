@@ -63,7 +63,9 @@ class Overlay {
 
       win.showInactive();
       if (this.timer) clearTimeout(this.timer);
-      this.timer = setTimeout(() => this.hide(), 1900);
+      // Плашка живёт только пару секунд: после показа окно уничтожаем, чтобы
+      // поверх игры не оставалось лишнего topmost-слоя (это стоит кадров).
+      this.timer = setTimeout(() => this.destroy(), 1700);
     } catch (error) {
       this.log('overlay: ' + error.message);
     }

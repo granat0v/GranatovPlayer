@@ -102,7 +102,11 @@ try {
   // Цветокор на 160 %: превью показывает насыщенность сразу
   await page.evaluate(async () => {
     document.body.classList.remove('nav-collapsed');
-    await window.GS.app.patch({ saturationAll: 160, saturationScope: 'all' });
+    const settings = window.GS.state.settings;
+    const games = settings.games.map((game) =>
+      game.id === settings.activeGameId ? Object.assign({}, game, { saturation: 160 }) : game
+    );
+    await window.GS.app.patch({ games });
     window.GS.app.setPage('stretch');
   });
   await new Promise((r) => setTimeout(r, 800));

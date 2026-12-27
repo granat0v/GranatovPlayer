@@ -106,30 +106,17 @@ try {
     range.dispatchEvent(new Event('input', { bubbles: true }));
     range.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await wait(page, () => GS.state.settings.saturationAll === 160);
-  check('цветокор применён ко всем', await page.evaluate(() => GS.state.settings.saturationAll), 160);
-  check('подпись ползунка', await page.evaluate(() => document.getElementById('satValue').textContent), '160%');
-  check('бейдж цветокора', await page.evaluate(() => document.getElementById('satBadge').textContent), '+60%');
-
-  await page.click('#satScope button[data-v="game"]');
-  await wait(page, () => document.querySelector('#satScope button.is-active')?.dataset.v === 'game');
-  check('цветокор: только игра', await page.evaluate(() => GS.state.settings.saturationScope), 'game');
-  await page.evaluate(() => {
-    const range = document.getElementById('satRange');
-    range.value = '80';
-    range.dispatchEvent(new Event('input', { bubbles: true }));
-    range.dispatchEvent(new Event('change', { bubbles: true }));
-  });
   await wait(page, () => {
     const game = GS.state.settings.games.find((item) => item.id === GS.state.settings.activeGameId);
-    return game && game.saturation === 80;
+    return game && game.saturation === 160;
   });
-  check('насыщенность игры сохранена', await page.evaluate(() => {
+  check('насыщенность записана в профиль игры', await page.evaluate(() => {
     const game = GS.state.settings.games.find((item) => item.id === GS.state.settings.activeGameId);
     return game.saturation;
-  }), 80);
-  await page.click('#satScope button[data-v="all"]');
-  await wait(page, () => document.querySelector('#satScope button.is-active')?.dataset.v === 'all');
+  }), 160);
+  check('подпись ползунка', await page.evaluate(() => document.getElementById('satValue').textContent), '160%');
+  check('бейдж цветокора', await page.evaluate(() => document.getElementById('satBadge').textContent), '+60%');
+  check('область выбора цвета убрана', await page.evaluate(() => document.getElementById('satScope')), null);
 
   console.log('меню:');
   await page.click('.nav-item[data-page="games"]');

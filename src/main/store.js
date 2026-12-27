@@ -36,8 +36,6 @@ const DEFAULTS = {
   baseMode: 'auto',
   stretchDesktop: true,
   stretchScope: 'selected',
-  saturationAll: 100,
-  saturationScope: 'all',
   switchMode: false,
   modeOnToggle: true,
   displayId: 'auto',
@@ -74,6 +72,9 @@ class Store {
   /** Дозаполняем поля у старых профилей, чтобы интерфейс не падал. */
   migrate(saved) {
     const data = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), saved || {});
+    // Цветокор теперь живёт только в профилях игр — старые общие поля убираем.
+    delete data.saturationAll;
+    delete data.saturationScope;
     const byId = new Map(catalog.map((game) => [game.id, game]));
     data.games = (Array.isArray(data.games) && data.games.length ? data.games : defaultGames()).map((game) => {
       const meta = byId.get(game.id) || {};

@@ -756,18 +756,18 @@ public static class GrtvDisplay
         return (ushort)Math.Round(value * 65535.0);
     }
 
-    /* Сжимаем или растягиваем каждый канал вокруг середины: ниже 100 % цвет
-       «выцветает», выше — становится сочнее. Линейно, поэтому средние тона
-       не съезжают, а картинка остаётся такой же яркой. */
+    /* S-кривая, симметричная относительно середины: чёрное и белое остаются на
+       месте, средняя яркость не меняется — поэтому эффект читается как «сочнее»
+       или «бледнее», а не как затемнение. Сила задаётся от -1 до 1. */
     private static ushort[] BuildRamp(ushort[] original, int percent)
     {
-        double k = percent / 100.0;
-        double scale = k <= 1.0 ? 0.35 + 0.65 * k : 1.0 + 0.9 * (k - 1.0);
+        double strength = (percent - 100) / 100.0;
         ushort[] ramp = new ushort[768];
         for (int i = 0; i < 768; i++)
         {
             double baseValue = original != null ? original[i] / 65535.0 : (i % 256) / 255.0;
-            ramp[i] = RampValue(0.5 + (baseValue - 0.5) * scale);
+            double smooth = baseValue * baseValue * (3.0 - 2.0 * baseValue);
+            ramp[i] = RampValue(baseValue + strength * (smooth - baseValue));
         }
         return ramp;
     }

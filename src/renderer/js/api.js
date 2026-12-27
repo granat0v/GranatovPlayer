@@ -89,17 +89,19 @@
         fitting: this.fitting(),
         saturation: (() => {
           const settings = this.settings();
-          if (settings.saturationScope !== 'game') return settings.saturationAll;
           const game = settings.games.find((item) => item.id === settings.activeGameId);
           return game && typeof game.saturation === 'number' ? game.saturation : 100;
         })(),
+        pollMs: 900,
+        cpu: 1,
+        colorLive: 100,
         colorOk: true,
         runningApps: this.runningApps,
         foreground: this.foreground,
-        version: '1.1.3',
+        version: '1.1.4',
         platform: 'win32',
         info: {
-          version: '1.1.3',
+          version: '1.1.4',
           electron: '45.8.2 (preview)',
           osVersion: 'Windows 11 24H2',
           packaged: false,
@@ -186,7 +188,7 @@
       return mock.snapshot();
     },
     'app:info': () => mock.snapshot().info,
-    'app:check-update': () => ({ ok: true, latest: '1.1.3', hasUpdate: false }),
+    'app:check-update': () => ({ ok: true, latest: '1.1.4', hasUpdate: false }),
     'app:open-external': () => true,
     'window:action': () => true
   };

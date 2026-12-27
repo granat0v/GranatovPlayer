@@ -335,7 +335,6 @@ class Engine {
   async release({ silent = false } = {}) {
     const state = this.current;
     if (!state) return { ok: true, stretched: false, monitors: this.monitors };
-    await this.resetColor();
 
     const monitor = this.monitors.find((item) => item.id === state.monitorId) || { gdi: state.gdi, id: state.monitorId };
 

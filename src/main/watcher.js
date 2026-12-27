@@ -3,10 +3,10 @@
 
 const { pretty } = require('./hotkeys');
 
-const POLL_MS = 900;
-// Когда окно приложения свёрнуто в трей (или спрятано), а авто-растяг выключен,
-// незачем будить PowerShell каждые 0.9 с — фокус всё равно нужен только для бинда.
-const IDLE_MS = 3200;
+const POLL_MS = 900;   // окно открыто: бейдж «в фокусе» должен быть живым
+const FOCUS_MS = 1500; // растяг включён: следим, чтобы снять его при уходе из игры
+const COLOR_MS = 2000; // у какой-то игры есть цветокор: ждём её появления
+const IDLE_MS = 4000;  // окно в трее, авто-растяг выключен: хватит редкой проверки
 
 class Watcher {
   constructor({ bridge, store, engine, log, emit, actions }) {
@@ -59,17 +59,26 @@ class Watcher {
     }, delay);
   }
 
-  /** Редкий опрос нужен только когда никто не смотрит на окно и авто-растяг выключен. */
-  get idle() {
-    if (!this.paused) return false;
-    if (this.store.settings.autoOnFocus) return false;
-    if (this.engine && this.engine.stretched) return false;
-    return true;
+  /* Как часто опрашивать фокус. Опрос идёт через PowerShell, поэтому в тихих
+     состояниях он редкий: 0.9 с — окно открыто, 1.5 с — игра в фокусе,
+     4 с — приложение в трее и авто-растяг выключен. */
+  interval() {
+    if (this.engine && this.engine.stretched) return FOCUS_MS;
+    if (this.match) return FOCUS_MS;
+    if (this.colorArmed()) return COLOR_MS;
+    if (!this.paused) return POLL_MS;
+    if (this.store.settings.autoOnFocus) return FOCUS_MS;
+    return IDLE_MS;
   }
 
-  /** Настройки поменялись: если темп был ленивым, возвращаем обычный. */
-  nudge(force) {
-    if (this.idle && !force) return;
+  /** У какой-то игры включён цветокор — за фокусом нужно следить внимательнее. */
+  colorArmed() {
+    const games = this.store.settings.games || [];
+    return games.some((game) => typeof game.saturation === 'number' && game.saturation !== 100);
+  }
+
+  /** Настройки поменялись — проверяем фокус вне очереди. */
+  nudge() {
     this.schedule(0);
   }
 
@@ -77,7 +86,7 @@ class Watcher {
     if (!this.running || this.busy) return;
     await this.tick();
     if (!this.running) return;
-    this.schedule(this.idle ? IDLE_MS : POLL_MS);
+    this.schedule(this.interval());
   }
 
   /** Игра, чей exe сейчас в фокусе. */
@@ -102,8 +111,13 @@ class Watcher {
       if (previous.process !== next.process || previous.title !== next.title) {
         this.foreground = next;
         const game = this.matchGame(next.process);
+        const changedGame = !this.match || !game || this.match.id !== game.id;
         this.match = game;
         this.emit('engine:foreground', { process: next.process, title: next.title, gameId: game ? game.id : null });
+        // Цветокор живёт только в приложении, которое сейчас в фокусе.
+        if (changedGame && this.actions && this.actions.syncColor) {
+          await this.actions.syncColor(game ? game.id : null);
+        }
         await this.onFocusChanged(game);
       }
     } catch (error) {

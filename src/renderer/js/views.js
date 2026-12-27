@@ -165,18 +165,12 @@
     if (scopeKey) scopeKey.textContent = hotkeyLabel;
 
     /* Цветокор: своя насыщенность у игры или одна на всех. */
-    const perGame = settings.saturationScope === 'game';
-    const sat = perGame
-      ? (game && typeof game.saturation === 'number' ? game.saturation : 100)
-      : (typeof settings.saturationAll === 'number' ? settings.saturationAll : 100);
+    const sat = (game && typeof game.saturation === 'number' ? game.saturation : 100);
     const satValue = $('satValue');
     if (satValue) satValue.textContent = `${sat}%`;
     const satRange = $('satRange');
     if (satRange && document.activeElement !== satRange) satRange.value = String(sat);
     if (satRange) satRange.style.setProperty('--fill', `${(sat / 200) * 100}%`);
-    document.querySelectorAll('#satScope button').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.v === (perGame ? 'game' : 'all'));
-    });
     const satBadge = $('satBadge');
     if (satBadge) {
       const changed = sat !== 100;
@@ -192,9 +186,7 @@
     if (satHint) {
       satHint.textContent = GS.state.colorOk === false
         ? 'Драйвер не отдаёт гамма-таблицу дисплея. Растяг работает без цветокора.'
-        : perGame
-          ? 'У каждой игры своя насыщенность. Включается вместе с растягом и снимается при выходе.'
-          : 'Одна насыщенность на все игры. Держится всегда, пока вы не вернёте 100 %.';
+        : 'Только для этой игры: включается, когда она в фокусе, и снимается при выходе. Рабочий стол и другие окна остаются как есть.';
     }
 
     if (!document.body.classList.contains('is-rendering')) {
@@ -373,6 +365,9 @@
     rows.push(['Смена разрешения', method === 'mode' ? 'принята' : 'резерв']);
     if (apply) rows.push(['Последний ответ', `код ${apply.code || 0}${apply.ok ? ' · ok' : ' · отказ'}`]);
     rows.push(['Дисплеев', String((GS.state.monitors || []).length)]);
+    const pollMs = Number(GS.state.pollMs) || 0;
+    if (pollMs) rows.push(['Опрос окон', `раз в ${(pollMs / 1000).toFixed(1).replace('.0', '')} с`]);
+    if (typeof GS.state.cpu === 'number') rows.push(['CPU приложения', `${GS.state.cpu}%`]);
     $('diagBox').innerHTML = rows
       .map(
         ([key, value]) => `<div class="diag__row"><span>${esc(key)}</span><b class="${/принят|принята|ok|ожидание/.test(String(value)) ? 'diag__ok' : ''}">${esc(value)}</b></div>`
@@ -442,7 +437,7 @@
 
   const renderAbout = () => {
     const info = GS.state.info || {};
-    $('aboutVer').textContent = info.version || GS.state.version || '1.1.3';
+    $('aboutVer').textContent = info.version || GS.state.version || '1.1.4';
     $('factElectron').textContent = String(info.electron || (GS.api.versions && GS.api.versions.electron) || '—').replace(' (preview)', '');
     $('factOs').textContent = info.osVersion || (GS.api.platform === 'win32' ? 'Windows' : GS.api.platform);
   };

@@ -1220,6 +1220,13 @@ body.nav-collapsed .collapse-btn span {
   }
 }
 
+/* Окно спрятано в трей — не крутим анимации и не будим GPU. */
+body.is-idle *,
+body.is-idle *::before,
+body.is-idle *::after {
+  animation-play-state: paused !important;
+}
+
 /* ─── Включение и выключение растяга ─── */
 body.is-toggling .preview__stage {
   animation: stage-pulse 0.72s var(--ease);

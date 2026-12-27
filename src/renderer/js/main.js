@@ -215,13 +215,9 @@
   const setSaturation = (raw) => {
     const value = Math.max(0, Math.min(200, Math.round(Number(raw) || 100)));
     const settings = GS.state.settings;
-    if (settings.saturationScope === 'game') {
-      const id = settings.activeGameId;
-      const games = settings.games.map((game) => (game.id === id ? Object.assign({}, game, { saturation: value }) : game));
-      patch({ games });
-    } else {
-      patch({ saturationAll: value });
-    }
+    const id = settings.activeGameId;
+    const games = settings.games.map((game) => (game.id === id ? Object.assign({}, game, { saturation: value }) : game));
+    patch({ games });
   };
 
   const toggleStretch = async () => {
@@ -413,12 +409,6 @@
       if (!btn) return;
       patch({ stretchScope: btn.dataset.v });
       GS.ui.toast(btn.dataset.v === 'all' ? 'Растяг работает во всех играх' : 'Растяг только для выбранной игры', 'info');
-    });
-
-    $('satScope').addEventListener('click', (event) => {
-      const btn = event.target.closest('button');
-      if (!btn) return;
-      patch({ saturationScope: btn.dataset.v });
     });
 
     $('satRange').addEventListener('input', (event) => {
@@ -668,7 +658,11 @@
       applySnapshot(snap);
       refresh();
     });
-    api.on('engine:toggle', (payload) => {
+    document.addEventListener('visibilitychange', () => {
+    document.body.classList.toggle('is-idle', document.hidden);
+  });
+
+  api.on('engine:toggle', (payload) => {
       pulse();
       if (payload && 'stretched' in payload) {
         GS.state.stretched = !!payload.stretched;

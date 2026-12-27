@@ -45,7 +45,19 @@ function createActions(deps) {
       method: engine.current ? engine.current.method : null,
       lastApply: engine.lastApply || null,
       runningApps: runningCache.value || [],
-      saturation: engine.color ? engine.color.value : 100,
+      saturation: saturationFor(store.settings.activeGameId),
+      colorLive: engine.color ? engine.color.value : 100,
+      pollMs: watcher && watcher.interval ? watcher.interval() : 0,
+      // Сколько процессора занимает само приложение — видно в «Диагностике».
+      cpu: (() => {
+        try {
+          return Math.round(
+            app.getAppMetrics().reduce((sum, item) => sum + ((item.cpu && item.cpu.percentCPUUsage) || 0), 0)
+          );
+        } catch (error) {
+          return 0;
+        }
+      })(),
       colorOk: engine.color ? engine.color.ok : true,
       version: app.getVersion(),
       platform: process.platform,
@@ -75,12 +87,21 @@ function createActions(deps) {
   };
 
   /* ─────────── Цветокор ─────────── */
-  /** Насыщенность: «везде» — общая, «только игра» — своя у каждой игры. */
+  /* Насыщенность живёт в профиле игры: у каждого приложения своя, а вне игр
+     экран остаётся нетронутым. */
   const saturationFor = (gameId) => {
-    const settings = store.settings;
-    if (settings.saturationScope !== 'game') return Number(settings.saturationAll) || 100;
-    const game = gameId ? settings.games.find((item) => item.id === gameId) : store.game;
-    return game && typeof game.saturation === 'number' ? game.saturation : 100;
+    const game = gameId ? store.settings.games.find((item) => item.id === gameId) : null;
+    const value = game && typeof game.saturation === 'number' ? game.saturation : 100;
+    return Math.max(0, Math.min(200, Math.round(value)));
+  };
+
+  const gameInFocus = () => {
+    if (!watcher) return null;
+    const process = (watcher.foreground && watcher.foreground.process) || '';
+    if (!process) return null;
+    return store.settings.games.find((game) =>
+      (game.exe || []).some((exe) => String(exe).toLowerCase() === process.toLowerCase())
+    ) || null;
   };
 
   /* ─────────── Растяг ─────────── */
@@ -117,22 +138,21 @@ function createActions(deps) {
     return result;
   };
 
-  /* Цветокор живёт в гамма-таблице дисплея: в режиме «везде» держим его всегда,
-     в режиме «эта игра» — только пока растяг включён. Иначе настройка выглядит мёртвой. */
-  const applyColorSetting = async () => {
-    const settings = store.settings;
-    const value =
-      settings.saturationScope === 'all'
-        ? settings.saturationAll
-        : engine.stretched
-          ? saturationFor(settings.activeGameId)
-          : 100;
+  /* Цветокор включается только для приложения в фокусе и снимается, как только
+     оно ушло на второй план — рабочий стол и чужие окна остаются как есть. */
+  const syncColor = async (gameId) => {
+    const target = gameId === undefined ? (gameInFocus() || { id: null }) : { id: gameId };
+    const value = target.id ? saturationFor(target.id) : 100;
+    if (engine.color && engine.color.value === value) return { ok: true, value };
     return engine.applyColor(value);
   };
 
+  const applyColorSetting = () => syncColor();
+
   const releaseStretch = async ({ silent = false } = {}) => {
     const result = await engine.release({ silent });
-    await applyColorSetting();
+    // Растяг снят, но игра всё ещё в фокусе — цветокор остаётся.
+    await syncColor();
     if (!silent) pushState();
     return result;
   };
@@ -191,8 +211,8 @@ function createActions(deps) {
       await applyStretch({ gameId: engine.current ? engine.current.gameId : next.activeGameId, reason: engine.current ? engine.current.reason : 'manual' });
     }
 
-    if ('saturationAll' in patchObject || 'saturationScope' in patchObject || 'games' in patchObject) {
-      await applyColorSetting();
+    if ('games' in patchObject) {
+      await syncColor();
     }
 
     // Настройки могли включить авто-растяг или сменить область — будим наблюдатель.
@@ -389,6 +409,7 @@ function createActions(deps) {
     patch,
     selectGame,
     saturationFor,
+    syncColor,
     addGame,
     removeGame,
     pickExe,

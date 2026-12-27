@@ -228,11 +228,7 @@
                   </div>
                   <input class="slider" id="satRange" type="range" min="0" max="200" step="5" value="100" aria-label="Насыщенность" />
                   <div class="sat__scale"><span>ч/б</span><span>как есть</span><span>ярче</span></div>
-                  <div class="seg seg--sm" id="satScope">
-                    <button data-v="game">эта игра</button>
-                    <button data-v="all">везде</button>
-                  </div>
-                  <p class="hint" id="satHint">Одна насыщенность на все игры. Держится всегда, пока вы не вернёте 100 %.</p>
+                  <p class="hint" id="satHint">Только для этой игры: включается, когда она в фокусе, и снимается при выходе. Рабочий стол и другие окна остаются как есть.</p>
                 </div>
               </div>
             </div>
@@ -543,7 +539,7 @@
                 </svg>
               </div>
               <div class="about__text">
-                <h2>grtv<span>Sprain</span> <em id="aboutVer">1.1.3</em></h2>
+                <h2>grtv<span>Sprain</span> <em id="aboutVer">1.1.4</em></h2>
                 <p>Растяг по бинду для CS2, VALORANT, RobRun и любой игры, которую вы добавите. Масштабирование на уровне вывода изображения — отсюда резкая картинка без полос.</p>
                 <div class="about__facts">
                   <span>Electron <b id="factElectron">—</b></span>
@@ -567,12 +563,12 @@
                 </ul>
               </div>
               <div class="card" style="--i:2">
-                <div class="card__head"><h2>Что нового</h2><span class="tag tag--accent">1.1.3</span></div>
+                <div class="card__head"><h2>Что нового</h2><span class="tag tag--accent">1.1.4</span></div>
                 <ul class="steps">
-                  <li>Цветокор переехал на гамма-таблицу дисплея: работает и не отнимает кадры</li>
-                  <li>Починена просадка FPS: опрос окон больше не размножается после смены настроек</li>
-                  <li>Насыщенность применяется сразу, а не только вместе с растягом</li>
-                  <li>«Область растяга»: бинд работает только в выбранной игре или во всех — на выбор</li>
+                  <li>Цветокор только в выбранном приложении: вошёл в игру — есть, вышел — снят</li>
+                  <li>Насыщенность на S-кривой: яркость и чёрное/белое не съезжают, затемнения больше нет</li>
+                  <li>Тише в фоне: опрос окон реже, плашка уничтожается после показа, анимации на паузе</li>
+                  <li>В «Диагностике» видно, как часто идёт опрос и сколько CPU занимает приложение</li>
                 </ul>
               </div>
             </div>
