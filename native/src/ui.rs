@@ -13,7 +13,6 @@ pub fn draw(app: &mut App, ctx: &egui::Context) {
     rail(app, ctx);
     main_panel(app, ctx);
     crate::toast::draw(app, ctx);
-    crate::toast::draw_fade(app, ctx);
 }
 
 // ── верхняя строка ─────────────────────────────────────────────────────────

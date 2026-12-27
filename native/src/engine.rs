@@ -29,6 +29,8 @@ pub struct Engine {
     pub gamma_repairs: u32,
     ramps: HashMap<String, Vec<u16>>,
     target: Option<(String, Vec<u16>)>,
+    /// Таблица «до затемнения»: смена режима проходит в чёрном кадре.
+    dim_base: Option<(String, Vec<u16>)>,
 }
 
 impl Engine {
@@ -42,6 +44,7 @@ impl Engine {
             gamma_repairs: 0,
             ramps: HashMap::new(),
             target: None,
+            dim_base: None,
         };
         engine.recover();
         engine.refresh();
@@ -300,6 +303,49 @@ impl Engine {
             true
         } else {
             false
+        }
+    }
+
+    /// Затемнить экран на `level` (0…1) через гамма-таблицу.
+    ///
+    /// Так смена режима проходит в чёрном кадре: игрок видит плавное затухание,
+    /// а не вспышку драйвера при переключении разрешения. Окно-оверлей тут не
+    /// нужен, поэтому затемнение работает и когда окно свёрнуто в трей.
+    pub fn screen_dim(&mut self, level: f32) {
+        let device = match self.primary() {
+            Some(monitor) => monitor.device.clone(),
+            None => return,
+        };
+        if self.dim_base.is_none() {
+            let base = sys::read_gamma(&device).unwrap_or_else(linear_ramp);
+            self.dim_base = Some((device.clone(), base));
+        }
+        let base = match &self.dim_base {
+            Some((_, base)) => base.clone(),
+            None => return,
+        };
+        let level = level.clamp(0.0, 1.0);
+        let mut ramp = vec![0u16; 768];
+        for index in 0..768 {
+            let value = base.get(index).copied().unwrap_or(0) as f32 * (1.0 - level);
+            ramp[index] = value.round().clamp(0.0, 65535.0) as u16;
+        }
+        sys::write_gamma(&device, &ramp);
+    }
+
+    /// Идёт затемнение: возврат гаммы должен подождать.
+    pub fn dim_active(&self) -> bool {
+        self.dim_base.is_some()
+    }
+
+    /// Вернуть таблицу, которая была до затемнения.
+    pub fn screen_restore(&mut self) {
+        if let Some((device, ramp)) = self.dim_base.take() {
+            sys::write_gamma(&device, &ramp);
+            // Если цветокор должен быть включён, вернём и его.
+            if self.target.is_some() {
+                let _ = self.ensure_gamma();
+            }
         }
     }
 

@@ -97,26 +97,6 @@ fn main() -> eframe::Result<()> {
     result
 }
 
-/// Затемнение экрана на время смены режима: без него картинка прыгает.
-pub struct Fade {
-    /// true — гаснем, false — возвращаем картинку.
-    pub out: bool,
-    pub started: Instant,
-    /// Смену режима делаем ровно в тот кадр, когда экран уже чёрный.
-    pub pending: bool,
-}
-
-impl Fade {
-    pub fn alpha(&self) -> f32 {
-        let elapsed = self.started.elapsed().as_secs_f32();
-        if self.out {
-            (elapsed / 0.11).clamp(0.0, 1.0)
-        } else {
-            (1.0 - elapsed / 0.30).clamp(0.0, 1.0)
-        }
-    }
-}
-
 struct App {
     store: store::Store,
     engine: engine::Engine,
@@ -135,8 +115,6 @@ struct App {
     scan_rx: Option<Receiver<Vec<discover::Found>>>,
     toast: Option<(Instant, String, String)>,
     toast_ok: bool,
-    /// Затемнение на время смены режима: картинка не прыгает.
-    pub fade: Option<Fade>,
     /// Показ цветокора на рабочем столе для проверки «видно или нет».
     color_test: Option<Instant>,
     last_gamma_check: Instant,
@@ -187,7 +165,6 @@ impl App {
             scan_rx: None,
             toast: None,
             toast_ok: true,
-            fade: None,
             color_test: None,
             last_gamma_check: Instant::now(),
         }
@@ -235,7 +212,6 @@ impl App {
 
     fn draw(&mut self, ctx: &egui::Context) {
         if !self.headless {
-            self.pump_fade();
             self.keep_gamma();
             self.pump_events();
             self.pump_tray(ctx);
@@ -297,50 +273,37 @@ impl App {
         list
     }
 
-    /// Переключение по бинду, из трея или кнопкой: сначала гасим экран,
-    /// затем меняем режим, потом плавно возвращаем картинку.
+    /// Переключение по бинду, из трея или кнопкой.
+    ///
+    /// С включённой плавностью смена режима идёт в затемнении: гамма-таблица
+    /// за 120 мс гасит экран, в чёрном кадре меняется режим, потом картинка
+    /// возвращается за 270 мс. Так не видно вспышки драйвера при смене
+    /// разрешения — именно она выглядит как «прыжок».
     pub fn request_toggle(&mut self) {
-        if self.headless || !self.store.settings.fade || self.fade.is_some() {
+        if self.headless || !self.store.settings.fade {
             self.toggle();
-        } else {
-            self.fade = Some(Fade {
-                out: true,
-                started: Instant::now(),
-                pending: true,
-            });
-        }
-    }
-
-    fn pump_fade(&mut self) {
-        let (out, elapsed, pending) = match &self.fade {
-            Some(fade) => (
-                fade.out,
-                fade.started.elapsed().as_secs_f32(),
-                fade.pending,
-            ),
-            None => return,
-        };
-        // Сторож: если что-то пошло не так, затемнение снимаем через две секунды.
-        if elapsed > 2.0 || (!out && elapsed >= 0.30) {
-            self.fade = None;
             return;
         }
-        if out && elapsed >= 0.11 {
-            if let Some(fade) = self.fade.as_mut() {
-                fade.out = false;
-                fade.started = Instant::now();
-                fade.pending = false;
-            }
-            if pending {
-                self.toggle();
-            }
+        const DIM_STEPS: u32 = 10;
+        for step in 1..=DIM_STEPS {
+            self.engine.screen_dim(step as f32 / DIM_STEPS as f32);
+            std::thread::sleep(Duration::from_millis(12));
         }
+        self.toggle();
+        // Драйверу нужно время перестроить вывод: держим чёрный кадр.
+        std::thread::sleep(Duration::from_millis(110));
+        const LIFT_STEPS: u32 = 15;
+        for step in (0..LIFT_STEPS).rev() {
+            self.engine.screen_dim(step as f32 / LIFT_STEPS as f32);
+            std::thread::sleep(Duration::from_millis(18));
+        }
+        self.engine.screen_restore();
     }
 
     /// Пока игра в полноэкранном режиме, она может переписать гамму своей.
     /// Раз в секунду сверяем таблицу и возвращаем нашу.
     fn keep_gamma(&mut self) {
-        if self.engine.gamma == 100 || self.color_test.is_some() {
+        if self.engine.gamma == 100 || self.color_test.is_some() || self.engine.dim_active() {
             return;
         }
         if self.last_gamma_check.elapsed() < Duration::from_millis(900) {
@@ -403,10 +366,6 @@ impl App {
             }
         }
         self.store.save();
-    }
-
-    pub fn fade_visible(&self) -> bool {
-        self.fade.is_some()
     }
 
     fn say(&mut self, title: &str, note: &str, ok: bool) {
@@ -598,7 +557,7 @@ impl eframe::App for App {
                 }
             }
         }
-        let wait = if self.fade.is_some() || self.toast.is_some() || self.color_test.is_some() {
+        let wait = if self.toast.is_some() || self.color_test.is_some() {
             Duration::from_millis(16)
         } else {
             Duration::from_millis(160)
@@ -608,7 +567,7 @@ impl eframe::App for App {
 
     /// Прозрачный клир нужен плашке и затемнению: иначе под ними чёрный прямоугольник.
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        if self.toast.is_some() || self.fade.is_some() || self.headless {
+        if self.toast.is_some() || self.headless {
             [0.0, 0.0, 0.0, 0.0]
         } else {
             [9.0 / 255.0, 10.0 / 255.0, 12.0 / 255.0, 1.0]

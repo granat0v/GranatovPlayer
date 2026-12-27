@@ -63,46 +63,6 @@ pub fn draw(app: &mut App, ctx: &egui::Context) {
     });
 }
 
-/// Затемнение экрана на время смены режима: гаснем, меняем, возвращаем.
-pub fn draw_fade(app: &mut App, ctx: &egui::Context) {
-    if app.headless {
-        return;
-    }
-    let alpha = match &app.fade {
-        Some(fade) => fade.alpha(),
-        None => return,
-    };
-    if alpha <= 0.002 {
-        return;
-    }
-    let (width, height) = crate::sys::screen_size();
-    if width < 320 || height < 240 {
-        return;
-    }
-    let builder = egui::ViewportBuilder::default()
-        .with_title("grtvSprain")
-        .with_decorations(false)
-        .with_transparent(true)
-        .with_always_on_top()
-        .with_resizable(false)
-        .with_inner_size(Vec2::new(width as f32, height as f32))
-        .with_position(egui::pos2(0.0, 0.0))
-        .with_taskbar(false)
-        .with_close_button(false);
-    let id = egui::ViewportId::from_hash_of("grtv-fade");
-    ctx.show_viewport_immediate(id, builder, |ctx, _class| {
-        egui::CentralPanel::default()
-            .frame(egui::Frame::none())
-            .show(ctx, |ui| {
-                ui.painter().rect_filled(
-                    ui.max_rect(),
-                    egui::Rounding::same(0.0),
-                    Color32::from_black_alpha((alpha * 255.0).round().clamp(0.0, 255.0) as u8),
-                );
-            });
-    });
-}
-
 /// Содержимое плашки — отдельно, чтобы его можно было отрисовать и в скриншот.
 pub fn paint(ui: &mut egui::Ui, title: &str, note: &str, alpha: f32) {
     let rect = ui.max_rect();
