@@ -65,6 +65,13 @@ const createWindow = () => {
   win.on('closed', () => {
     win = null;
   });
+  // Спрятанное окно = незачем часто опрашивать фокус (см. Watcher#idle).
+  win.on('hide', () => {
+    if (watcher) watcher.setPaused(true);
+  });
+  win.on('show', () => {
+    if (watcher) watcher.setPaused(false);
+  });
 };
 
 const cleanup = () => {

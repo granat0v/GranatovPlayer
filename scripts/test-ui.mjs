@@ -92,6 +92,45 @@ try {
   await wait(page, () => document.querySelector('#stretchWhere button.is-active')?.dataset.v === 'desktop');
   check('выбор вернулся на рабочий стол', await page.evaluate(() => GS.state.settings.stretchDesktop), true);
 
+  await page.click('#stretchScope button[data-v="all"]');
+  await wait(page, () => document.querySelector('#stretchScope button.is-active')?.dataset.v === 'all');
+  check('область растяга: все игры', await page.evaluate(() => GS.state.settings.stretchScope), 'all');
+  check('бейдж области обновился', await page.evaluate(() => document.getElementById('scopeBadge').textContent), 'все игры');
+  await page.click('#stretchScope button[data-v="selected"]');
+  await wait(page, () => document.querySelector('#stretchScope button.is-active')?.dataset.v === 'selected');
+  check('область растяга: выбранная игра', await page.evaluate(() => GS.state.settings.stretchScope), 'selected');
+
+  await page.evaluate(() => {
+    const range = document.getElementById('satRange');
+    range.value = '160';
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await wait(page, () => GS.state.settings.saturationAll === 160);
+  check('цветокор применён ко всем', await page.evaluate(() => GS.state.settings.saturationAll), 160);
+  check('подпись ползунка', await page.evaluate(() => document.getElementById('satValue').textContent), '160%');
+  check('бейдж цветокора', await page.evaluate(() => document.getElementById('satBadge').textContent), '+60%');
+
+  await page.click('#satScope button[data-v="game"]');
+  await wait(page, () => document.querySelector('#satScope button.is-active')?.dataset.v === 'game');
+  check('цветокор: только игра', await page.evaluate(() => GS.state.settings.saturationScope), 'game');
+  await page.evaluate(() => {
+    const range = document.getElementById('satRange');
+    range.value = '80';
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await wait(page, () => {
+    const game = GS.state.settings.games.find((item) => item.id === GS.state.settings.activeGameId);
+    return game && game.saturation === 80;
+  });
+  check('насыщенность игры сохранена', await page.evaluate(() => {
+    const game = GS.state.settings.games.find((item) => item.id === GS.state.settings.activeGameId);
+    return game.saturation;
+  }), 80);
+  await page.click('#satScope button[data-v="all"]');
+  await wait(page, () => document.querySelector('#satScope button.is-active')?.dataset.v === 'all');
+
   console.log('меню:');
   await page.click('.nav-item[data-page="games"]');
   await wait(page, () => document.body.dataset.page === 'games');

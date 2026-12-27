@@ -263,6 +263,34 @@ public static class GrtvDisplay
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowTextW(IntPtr hWnd, StringBuilder text, int count);
 
+    // ─────────── цветокор: матрица насыщенности ───────────
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MAGCOLOREFFECT
+    {
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 25)] public float[] transform;
+    }
+
+    [DllImport("Magnification.dll")]
+    private static extern bool MagInitialize();
+
+    [DllImport("Magnification.dll")]
+    private static extern bool MagUninitialize();
+
+    [DllImport("Magnification.dll")]
+    private static extern bool MagSetFullscreenColorEffect(ref MAGCOLOREFFECT effect);
+
+    [DllImport("Magnification.dll")]
+    private static extern bool MagSetFullscreenTransform(float scale, int offsetX, int offsetY);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr LoadLibraryW(string name);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Ansi)]
+    private static extern IntPtr GetProcAddress(IntPtr module, string name);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool FreeLibrary(IntPtr module);
+
     // ─────────── DTO для JSON ───────────
     public class MonitorDto
     {
@@ -696,6 +724,138 @@ public static class GrtvDisplay
         return result;
     }
 
+    public class ColorResult
+    {
+        public bool ok;
+        public int value;
+        public string detail;
+    }
+
+    private static bool magReady = false;
+
+    /* Полноэкранный конвейер магнификатора без зума: только он принимает
+       цветовую матрицу, отдельного API для насыщенности в Windows нет. */
+    private static bool EnsureMagnifier()
+    {
+        if (magReady) return true;
+        try
+        {
+            if (!MagInitialize()) return false;
+            MagSetFullscreenTransform(1f, 0, 0);
+            magReady = true;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static MAGCOLOREFFECT Identity()
+    {
+        MAGCOLOREFFECT effect = new MAGCOLOREFFECT();
+        effect.transform = new float[25];
+        effect.transform[0] = 1f;
+        effect.transform[6] = 1f;
+        effect.transform[12] = 1f;
+        effect.transform[18] = 1f;
+        effect.transform[24] = 1f;
+        return effect;
+    }
+
+    private static MAGCOLOREFFECT SaturationMatrix(float s)
+    {
+        float inv = 1f - s;
+        float lr = 0.2126f;
+        float lg = 0.7152f;
+        float lb = 0.0722f;
+        MAGCOLOREFFECT e = Identity();
+        e.transform[0] = lr * inv + s;
+        e.transform[1] = lg * inv;
+        e.transform[2] = lb * inv;
+        e.transform[5] = lr * inv;
+        e.transform[6] = lg * inv + s;
+        e.transform[7] = lb * inv;
+        e.transform[10] = lr * inv;
+        e.transform[11] = lg * inv;
+        e.transform[12] = lb * inv + s;
+        return e;
+    }
+
+    /* 100 — как есть, 0 — ч/б, 200 — двойная насыщенность. */
+    public static ColorResult SetSaturation(int percent)
+    {
+        ColorResult result = new ColorResult();
+        if (percent < 0) percent = 0;
+        if (percent > 200) percent = 200;
+        result.value = percent;
+        try
+        {
+            if (!EnsureMagnifier())
+            {
+                result.ok = false;
+                result.detail = "магнификатор недоступен";
+                return result;
+            }
+            MAGCOLOREFFECT effect = SaturationMatrix(percent / 100f);
+            result.ok = MagSetFullscreenColorEffect(ref effect);
+            result.detail = result.ok ? "ok" : "MagSetFullscreenColorEffect отказал";
+        }
+        catch (Exception error)
+        {
+            result.ok = false;
+            result.detail = error.Message;
+        }
+        return result;
+    }
+
+    public static ColorResult ResetColor()
+    {
+        ColorResult result = new ColorResult();
+        result.value = 100;
+        try
+        {
+            if (!magReady)
+            {
+                result.ok = true;
+                result.detail = "не применялось";
+                return result;
+            }
+            MAGCOLOREFFECT identity = Identity();
+            MagSetFullscreenColorEffect(ref identity);
+            MagUninitialize();
+            magReady = false;
+            result.ok = true;
+            result.detail = "ok";
+        }
+        catch (Exception error)
+        {
+            result.ok = false;
+            result.detail = error.Message;
+        }
+        return result;
+    }
+
+    /* Без инициализации: проверяем только наличие Magnification.dll. */
+    public static bool ColorAvailable()
+    {
+        IntPtr module = IntPtr.Zero;
+        try
+        {
+            module = LoadLibraryW("Magnification.dll");
+            if (module == IntPtr.Zero) return false;
+            return GetProcAddress(module, "MagSetFullscreenColorEffect") != IntPtr.Zero;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (module != IntPtr.Zero) FreeLibrary(module);
+        }
+    }
+
     public static ForegroundDto Foreground()
     {
         ForegroundDto dto = new ForegroundDto();
@@ -803,6 +963,7 @@ if ($SelfTest) {
     monitors = $state.monitors
     foreground = @{ process = $fg.process; title = $fg.title }
     windows = @(Get-WindowApps).Count
+    colorAvailable = [GrtvDisplay]::ColorAvailable()
     scalingProbe = @{ ok = $probe.ok; method = $probe.method; code = $probe.code; detail = $probe.detail; aspectCode = $(if ($aspect) { $aspect.code } else { $null }) }
     stateError = $state.error
   }
@@ -875,6 +1036,16 @@ while ($true) {
         Send-Json @{ id = $id; ok = ($code -eq 0); code = $code; monitors = $state.monitors }
       }
 
+      'color' {
+        $result = [GrtvDisplay]::SetSaturation([int]$request.value)
+        Send-Json @{ id = $id; ok = $result.ok; value = $result.value; detail = $result.detail }
+      }
+
+      'colorReset' {
+        $result = [GrtvDisplay]::ResetColor()
+        Send-Json @{ id = $id; ok = $result.ok; detail = $result.detail }
+      }
+
       'foreground' {
         $fg = [GrtvDisplay]::Foreground()
         Send-Json @{ id = $id; ok = $true; process = $fg.process; title = $fg.title; pid = $fg.pid }
@@ -894,3 +1065,6 @@ while ($true) {
     Send-Json @{ id = $id; ok = $false; error = $_.Exception.Message }
   }
 }
+
+# Приложение закрывается — возвращаем экрану обычный цвет.
+try { [void][GrtvDisplay]::ResetColor() } catch { }

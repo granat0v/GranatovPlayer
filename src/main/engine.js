@@ -74,6 +74,7 @@ class Engine {
     this.modesCache = new Map();
     this.current = null;
     this.lastApply = null; // { method, code, detail, at }
+    this.color = { value: 100, ok: true };
     this.restoreFile = path.join(store.dir, 'restore-state.json');
   }
 
@@ -219,6 +220,7 @@ class Engine {
     switchMode = false,
     forceMode = false,
     desktopStretch = false,
+    saturation = 100,
     gameId = null,
     reason = 'manual'
   } = {}) {
@@ -322,6 +324,8 @@ class Engine {
     }
 
     this.current = state;
+    state.saturation = saturation;
+    await this.applyColor(saturation);
     this.persist();
     this.emit('engine:state', this.snapshot());
     this.log(`engine: растяг включён (${method})${state.modeSwitched ? ' + режим ' + state.modeTarget.width + 'x' + state.modeTarget.height : ''}`);
@@ -331,6 +335,7 @@ class Engine {
   async release({ silent = false } = {}) {
     const state = this.current;
     if (!state) return { ok: true, stretched: false, monitors: this.monitors };
+    await this.resetColor();
 
     const monitor = this.monitors.find((item) => item.id === state.monitorId) || { gdi: state.gdi, id: state.monitorId };
 
@@ -393,6 +398,35 @@ class Engine {
     };
   }
 
+  /** Цветокор: матрица насыщенности на весь экран (Magnification API). */
+  async applyColor(percent) {
+    const value = Math.max(0, Math.min(200, Math.round(Number(percent) || 100)));
+    if (value === 100) {
+      await this.resetColor();
+      return { ok: true, value: 100 };
+    }
+    try {
+      const result = await this.bridge.call('color', { value });
+      this.color = { value, ok: !!result.ok };
+      if (!result.ok) this.log('engine: цветокор не применился — ' + (result.detail || 'нет ответа'));
+      return { ok: !!result.ok, value, detail: result.detail || null };
+    } catch (error) {
+      this.color = { value, ok: false };
+      this.log('engine: цветокор не применился — ' + error.message);
+      return { ok: false, value, detail: error.message };
+    }
+  }
+
+  async resetColor() {
+    if (!this.color || this.color.value === 100) return;
+    try {
+      await this.bridge.call('colorReset');
+    } catch (error) {
+      this.log('engine: не вернул цвет — ' + error.message);
+    }
+    this.color = { value: 100, ok: true };
+  }
+
   async toggle(params = {}) {
     if (this.stretched) return this.release();
     return this.apply(params);
@@ -422,6 +456,8 @@ class Engine {
       monitorId: this.current ? this.current.monitorId : null,
       quality: this.current ? this.current.quality : null,
       method: this.current ? this.current.method : null,
+      saturation: this.color ? this.color.value : 100,
+      colorOk: this.color ? this.color.ok : true,
       lastApply: this.lastApply
     };
   }

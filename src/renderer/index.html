@@ -12,8 +12,7 @@
   </head>
   <body>
     <div class="bg" aria-hidden="true">
-      <span class="bg__glow bg__glow--a"></span>
-      <span class="bg__glow bg__glow--b"></span>
+      <span class="bg__glow"></span>
       <span class="bg__noise"></span>
     </div>
 
@@ -143,13 +142,13 @@
                 </div>
 
                 <div class="where">
-                  <span class="where__label">Растягивать</span>
+                  <span class="where__label">Разрешение</span>
                   <div class="seg seg--sm" id="stretchWhere">
-                    <button data-v="desktop">рабочий стол и игры</button>
-                    <button data-v="game">только игры</button>
+                    <button data-v="desktop">рабочий стол</button>
+                    <button data-v="game">только игра</button>
                   </div>
                 </div>
-                <p class="where__hint" id="stretchWhereHint">Рабочий стол → 4:3, верну при выключении.</p>
+                <p class="where__hint" id="stretchWhereHint">Рабочий стол тоже станет 4:3 — верну при выключении.</p>
 
                 <dl class="stats">
                   <div class="stats__item">
@@ -203,22 +202,47 @@
             <div class="grid2">
               <div class="card" style="--i:1">
                 <div class="card__head">
-                  <h2>Что делает бинд</h2>
-                  <span class="tag" id="bindModeBadge">только в игре</span>
+                  <h2>Область растяга</h2>
+                  <span class="tag" id="scopeBadge">только выбранная</span>
                 </div>
-                <ul class="steps">
-                  <li><b id="stepGame">Counter-Strike 2</b> получает фокус</li>
-                  <li>Нажатие <b id="stepKey">F8</b> — растяг включается или выключается</li>
-                  <li>Альт-таб и выход из игры возвращают обычный режим</li>
-                </ul>
+                <div class="seg seg--wide" id="stretchScope">
+                  <button data-v="selected">только выбранная игра</button>
+                  <button data-v="all">все игры</button>
+                </div>
+                <p class="hint" id="scopeHint">Бинд срабатывает, когда в фокусе выбранная игра. Другая игра растяг не включит.</p>
+                <dl class="mini-stats">
+                  <div><dt>Игра</dt><dd id="scopeGame">—</dd></div>
+                  <div><dt>Клавиша</dt><dd id="scopeKey">—</dd></div>
+                </dl>
               </div>
+
               <div class="card" style="--i:2">
                 <div class="card__head">
-                  <h2>Запущено сейчас</h2>
-                  <button class="link-btn" id="btnRefreshRunning">обновить</button>
+                  <h2>Цветокор</h2>
+                  <span class="tag" id="satBadge">выключен</span>
                 </div>
-                <div class="run-list" id="procList"></div>
+                <div class="sat">
+                  <div class="sat__head">
+                    <span>Насыщенность</span>
+                    <span class="mono mono--accent" id="satValue">100%</span>
+                  </div>
+                  <input class="slider" id="satRange" type="range" min="0" max="200" step="5" value="100" aria-label="Насыщенность" />
+                  <div class="sat__scale"><span>ч/б</span><span>как есть</span><span>ярче</span></div>
+                  <div class="seg seg--sm" id="satScope">
+                    <button data-v="game">эта игра</button>
+                    <button data-v="all">везде</button>
+                  </div>
+                  <p class="hint" id="satHint">Применяется вместе с растягом. Работает в оконном и безрамочном режиме.</p>
+                </div>
               </div>
+            </div>
+
+            <div class="card" style="--i:3">
+              <div class="card__head">
+                <h2>Запущено сейчас</h2>
+                <button class="link-btn" id="btnRefreshRunning">обновить</button>
+              </div>
+              <div class="run-list run-list--wide" id="procList"></div>
             </div>
           </section>
 
@@ -379,6 +403,11 @@
                   <div><dt>Картинка игры</dt><dd id="fitBase">—</dd></div>
                 </dl>
                 <p class="hint" id="fitNote"></p>
+                <dl class="mini-stats">
+                  <div><dt>Включение</dt><dd>клавиша <span class="mono" id="fitKey">F8</span> в игре</dd></div>
+                  <div><dt>Возврат</dt><dd>повторное нажатие или выход из игры</dd></div>
+                  <div><dt>Профиль</dt><dd>запоминается отдельно для каждой игры</dd></div>
+                </dl>
                 <div class="row-inline">
                   <button class="btn btn--ghost" id="btnApplyFit">Применить рекомендованное</button>
                   <button class="btn btn--ghost" id="btnScanModes">Проверить режимы</button>
@@ -514,7 +543,7 @@
                 </svg>
               </div>
               <div class="about__text">
-                <h2>grtv<span>Sprain</span> <em id="aboutVer">1.1.0</em></h2>
+                <h2>grtv<span>Sprain</span> <em id="aboutVer">1.1.2</em></h2>
                 <p>Растяг по бинду для CS2, VALORANT, RobRun и любой игры, которую вы добавите. Масштабирование на уровне вывода изображения — отсюда резкая картинка без полос.</p>
                 <div class="about__facts">
                   <span>Electron <b id="factElectron">—</b></span>
@@ -538,11 +567,12 @@
                 </ul>
               </div>
               <div class="card" style="--i:2">
-                <div class="card__head"><h2>Что нового</h2><span class="tag tag--accent">1.1.1</span></div>
+                <div class="card__head"><h2>Что нового</h2><span class="tag tag--accent">1.1.2</span></div>
                 <ul class="steps">
-                  <li>Кнопка растяга работает как «Проверить»: режим применяется и виден сразу</li>
-                  <li>Выбор «рабочий стол и игры» / «только игры» — без неожиданной смены разрешения</li>
-                  <li>После смены режима включается GPU-сглаживание, разрешение гарантированно возвращается</li>
+                  <li>«Область растяга»: бинд работает только в выбранной игре или во всех — на выбор</li>
+                  <li>Цветокор: насыщенность 0–200% отдельно для игры или сразу везде</li>
+                  <li>Плавные переходы при включении и выключении растяга, аккуратные карточки без лишнего</li>
+                  <li>Быстрее и тише: меньше слоёв отрисовки, экономнее опрос окон и буфер состояния</li>
                 </ul>
               </div>
             </div>

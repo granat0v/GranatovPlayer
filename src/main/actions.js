@@ -45,6 +45,8 @@ function createActions(deps) {
       method: engine.current ? engine.current.method : null,
       lastApply: engine.lastApply || null,
       runningApps: runningCache.value || [],
+      saturation: engine.color ? engine.color.value : 100,
+      colorOk: engine.color ? engine.color.ok : true,
       version: app.getVersion(),
       platform: process.platform,
       info: info(),
@@ -72,6 +74,15 @@ function createActions(deps) {
     return result;
   };
 
+  /* ─────────── Цветокор ─────────── */
+  /** Насыщенность: «везде» — общая, «только игра» — своя у каждой игры. */
+  const saturationFor = (gameId) => {
+    const settings = store.settings;
+    if (settings.saturationScope !== 'game') return Number(settings.saturationAll) || 100;
+    const game = gameId ? settings.games.find((item) => item.id === gameId) : store.game;
+    return game && typeof game.saturation === 'number' ? game.saturation : 100;
+  };
+
   /* ─────────── Растяг ─────────── */
   const applyStretch = async ({ gameId = null, reason = 'manual', forceMode = false } = {}) => {
     const settings = store.settings;
@@ -87,6 +98,7 @@ function createActions(deps) {
       quality: settings.quality,
       displayId: settings.displayId,
       baseRes,
+      saturation: saturationFor(gameId || settings.activeGameId),
       switchMode: settings.switchMode,
       // Растяг рабочего стола — тот же видимый путь, что и кнопка «Проверить»:
       // без него на панелях ноутбуков нажатие выглядит как «ничего не произошло».
@@ -160,11 +172,17 @@ function createActions(deps) {
         'baseRes' in patchObject ||
         'baseMode' in patchObject ||
         'displayId' in patchObject ||
-        'stretchDesktop' in patchObject)
+        'stretchDesktop' in patchObject ||
+        'saturationAll' in patchObject ||
+        'saturationScope' in patchObject ||
+        'stretchScope' in patchObject ||
+        'games' in patchObject)
     ) {
       await applyStretch({ gameId: engine.current ? engine.current.gameId : next.activeGameId, reason: engine.current ? engine.current.reason : 'manual' });
     }
 
+    // Настройки могли включить авто-растяг или сменить область — будим наблюдатель.
+    if (watcher && watcher.nudge) watcher.nudge();
     pushState();
     return snapshot();
   };
@@ -229,7 +247,7 @@ function createActions(deps) {
   const runningApps = async ({ force = false } = {}) => {
     // Окна читаются из PowerShell (~120 мс), поэтому держим короткий кэш:
     // переключение страниц не должно каждый раз опрашивать систему.
-    if (!force && runningCache.value.length && Date.now() - runningCache.at < 2500) return runningCache.value;
+    if (!force && runningCache.at && Date.now() - runningCache.at < 2500) return runningCache.value;
     const known = exeOwners();
     const result = [];
     try {
@@ -355,6 +373,7 @@ function createActions(deps) {
     pushState,
     patch,
     selectGame,
+    saturationFor,
     addGame,
     removeGame,
     pickExe,

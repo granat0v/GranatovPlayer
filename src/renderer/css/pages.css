@@ -455,11 +455,53 @@
   font-weight: 550;
 }
 
+/* ─────────── Цветокор ─────────── */
+.sat {
+  margin-top: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sat__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.sat__head .mono {
+  font-size: 12px;
+}
+.sat__scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -4px;
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.sat .seg {
+  align-self: flex-start;
+}
+.sat .hint {
+  margin-top: -2px;
+}
+
 /* ─────────── Списки запущенного ─────────── */
 .run-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+.run-list--wide {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 4px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 .run-item {
   display: flex;

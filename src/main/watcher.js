@@ -4,6 +4,9 @@
 const { pretty } = require('./hotkeys');
 
 const POLL_MS = 900;
+// Когда окно приложения свёрнуто в трей (или спрятано), а авто-растяг выключен,
+// незачем будить PowerShell каждые 0.9 с — фокус всё равно нужен только для бинда.
+const IDLE_MS = 3200;
 
 class Watcher {
   constructor({ bridge, store, engine, log, emit, actions }) {
@@ -18,19 +21,57 @@ class Watcher {
     this.timer = null;
     this.busy = false;
     this.leaveTimer = null;
+    this.running = false;
+    this.paused = false;
   }
 
   start() {
-    if (this.timer) return;
-    this.timer = setInterval(() => this.tick(), POLL_MS);
-    this.tick();
+    if (this.running) return;
+    this.running = true;
+    this.loop();
   }
 
   stop() {
-    if (this.timer) clearInterval(this.timer);
+    this.running = false;
+    if (this.timer) clearTimeout(this.timer);
     if (this.leaveTimer) clearTimeout(this.leaveTimer);
     this.timer = null;
     this.leaveTimer = null;
+  }
+
+  /** Окно приложения спряталось/показалось — меняем частоту опроса фокуса. */
+  setPaused(paused) {
+    const next = !!paused;
+    if (this.paused === next) return;
+    this.paused = next;
+    if (!this.running) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.loop();
+  }
+
+  /** Редкий опрос нужен только когда никто не смотрит на окно и авто-растяг выключен. */
+  get idle() {
+    if (!this.paused) return false;
+    if (this.store.settings.autoOnFocus) return false;
+    if (this.engine && this.engine.stretched) return false;
+    return true;
+  }
+
+  /** Настройки поменялись: если темп был ленивым, возвращаем обычный. */
+  nudge(force) {
+    if (!this.running) return;
+    if (this.idle && !force) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.loop();
+  }
+
+  async loop() {
+    if (!this.running) return;
+    await this.tick();
+    if (!this.running) return;
+    this.timer = setTimeout(() => this.loop(), this.idle ? IDLE_MS : POLL_MS);
   }
 
   /** Игра, чей exe сейчас в фокусе. */
@@ -74,7 +115,9 @@ class Watcher {
         clearTimeout(this.leaveTimer);
         this.leaveTimer = null;
       }
-      if (settings.autoOnFocus && game.enabled && !this.engine.stretched) {
+      const scopeAll = settings.stretchScope === 'all';
+      const matchesSelected = game.id === settings.activeGameId;
+      if (settings.autoOnFocus && game.enabled && !this.engine.stretched && (scopeAll || matchesSelected)) {
         const result = await this.actions.applyStretch({ gameId: game.id, reason: 'auto' });
         if (result.ok) {
           this.emit('engine:toggle', { stretched: true, auto: true, gameId: game.id });
@@ -103,9 +146,25 @@ class Watcher {
   async handleHotkey({ gameId }) {
     const settings = this.store.settings;
     const inGame = this.matchGame(this.foreground.process);
-    const targetGame = gameId
+    const selected = this.store.settings.games.find((game) => game.id === settings.activeGameId) || null;
+    const scopeAll = settings.stretchScope === 'all';
+    let targetGame = gameId
       ? this.store.settings.games.find((game) => game.id === gameId)
-      : inGame || this.store.settings.games.find((game) => game.id === settings.activeGameId);
+      : inGame || selected;
+
+    /* Область: по умолчанию растяг живёт только у выбранной игры. */
+    if (!scopeAll) {
+      if (gameId && selected && gameId !== selected.id) {
+        return { ok: false, error: `Бинд этой игры выключен: растяг настроен только на «${selected.name}»` };
+      }
+      if (inGame && selected && inGame.id !== selected.id) {
+        return {
+          ok: false,
+          error: `В фокусе «${inGame.name}», а растяг настроен только на «${selected.name}». Выберите игру или включите «все игры».`
+        };
+      }
+      targetGame = selected || targetGame;
+    }
 
     if (!this.engine.stretched) {
       if (settings.foregroundOnly && !inGame) {

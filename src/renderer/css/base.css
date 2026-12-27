@@ -177,29 +177,16 @@ ul {
   overflow: hidden;
   background: radial-gradient(120% 80% at 50% -30%, #171a24 0%, var(--bg) 62%);
 }
+/* Акцентная подсветка сверху: обычный градиент, без blur-слоёв. */
 .bg__glow {
   position: absolute;
-  border-radius: 50%;
-  filter: blur(110px);
-  opacity: 0.22;
-  will-change: transform;
-}
-.bg__glow--a {
-  width: 620px;
-  height: 620px;
-  left: -180px;
-  top: -260px;
-  background: radial-gradient(circle, var(--accent) 0%, transparent 66%);
-  animation: drift 34s var(--ease) infinite alternate;
-}
-.bg__glow--b {
-  width: 520px;
-  height: 520px;
-  right: -200px;
-  top: -160px;
-  background: radial-gradient(circle, var(--accent-2) 0%, transparent 68%);
-  opacity: 0.14;
-  animation: drift 44s var(--ease) infinite alternate-reverse;
+  left: 50%;
+  top: 0;
+  width: 900px;
+  height: 320px;
+  margin-left: -450px;
+  background: radial-gradient(60% 100% at 50% 0%, var(--accent-soft), transparent 70%);
+  pointer-events: none;
 }
 .bg__noise {
   position: absolute;
@@ -210,12 +197,6 @@ ul {
   mask-image: radial-gradient(80% 60% at 50% 0%, #000 0%, transparent 70%);
   -webkit-mask-image: radial-gradient(80% 60% at 50% 0%, #000 0%, transparent 70%);
 }
-@keyframes drift {
-  to {
-    transform: translate3d(70px, 60px, 0) scale(1.1);
-  }
-}
-
 /* ─── Каркас ─── */
 .app {
   position: relative;
@@ -232,8 +213,7 @@ ul {
   gap: 14px;
   padding: 0 10px 0 16px;
   border-bottom: 1px solid var(--line);
-  background: rgba(10, 11, 15, 0.72);
-  backdrop-filter: blur(20px);
+  background: rgba(9, 10, 14, 0.92);
 }
 .titlebar__spacer {
   flex: 1;
@@ -281,6 +261,8 @@ ul {
 }
 
 .engine-pill {
+  -webkit-app-region: no-drag;
+  max-width: min(46vw, 420px);
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -301,10 +283,16 @@ ul {
   transition: background 0.3s, box-shadow 0.3s;
 }
 .engine-pill__text {
-  white-space: nowrap;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .engine-pill__method {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding-left: 7px;
   margin-left: 2px;
   border-left: 1px solid var(--line);
@@ -677,6 +665,7 @@ body.nav-collapsed .collapse-btn span {
 .grid2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  align-items: start;
   gap: 12px;
 }
 .tag {
@@ -874,6 +863,36 @@ body.nav-collapsed .collapse-btn span {
   color: var(--text-2);
 }
 
+/* Компактная таблица фактов под карточкой */
+.mini-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.mini-stats > div {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 11px;
+}
+.mini-stats dt {
+  flex: 0 0 62px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.mini-stats dd {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
 .select {
   position: relative;
   flex: 0 0 auto;
@@ -976,6 +995,52 @@ body.nav-collapsed .collapse-btn span {
   background: rgba(255, 255, 255, 0.09);
 }
 
+.seg--wide {
+  margin-top: 11px;
+  width: 100%;
+}
+.seg--wide button {
+  flex: 1 1 0;
+  height: 30px;
+  font-size: 11px;
+  padding: 0 8px;
+}
+
+/* ─── Ползунок ─── */
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  margin: 0;
+  border-radius: 99px;
+  background:
+    linear-gradient(90deg, var(--accent) 0%, var(--accent) var(--fill, 50%), rgba(255, 255, 255, 0.09) var(--fill, 50%), rgba(255, 255, 255, 0.09) 100%);
+  outline: none;
+  cursor: pointer;
+  transition: background 0.12s linear;
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--accent);
+  box-shadow: 0 2px 8px -2px #000;
+  transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+.slider:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+.slider:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 6px var(--accent-soft);
+}
+.slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 5px var(--accent-soft);
+}
+
 /* ─── Кейкапы ─── */
 .keycaps {
   display: inline-flex;
@@ -1043,8 +1108,7 @@ body.nav-collapsed .collapse-btn span {
   padding: 10px 12px;
   border-radius: 11px;
   border: 1px solid var(--line-2);
-  background: rgba(16, 18, 24, 0.94);
-  backdrop-filter: blur(18px);
+  background: #14161d;
   box-shadow: 0 20px 40px -22px #000;
   font-size: 11.5px;
   line-height: 1.4;
@@ -1104,8 +1168,7 @@ body.nav-collapsed .collapse-btn span {
 .modal__backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(4, 5, 8, 0.68);
-  backdrop-filter: blur(4px);
+  background: rgba(4, 5, 8, 0.74);
   animation: fade 0.26s var(--ease) both;
 }
 .modal__window {
@@ -1154,6 +1217,53 @@ body.nav-collapsed .collapse-btn span {
   from {
     opacity: 0;
     transform: translateY(14px) scale(0.98);
+  }
+}
+
+/* ─── Включение и выключение растяга ─── */
+body.is-toggling .preview__stage {
+  animation: stage-pulse 0.72s var(--ease);
+}
+body.is-toggling .power__track {
+  animation: track-pulse 0.72s var(--ease);
+}
+body.is-toggling .fit__dot {
+  animation: dot-pulse 0.72s var(--ease);
+}
+body.is-toggling .engine-pill {
+  animation: pill-pulse 0.72s var(--ease);
+}
+@keyframes stage-pulse {
+  0% {
+    filter: brightness(1);
+  }
+  28% {
+    filter: brightness(1.28) saturate(1.05);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+@keyframes track-pulse {
+  0% {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  }
+  40% {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 0 0 6px var(--accent-soft);
+  }
+  100% {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  }
+}
+@keyframes dot-pulse {
+  50% {
+    transform: scale(1.6);
+  }
+}
+@keyframes pill-pulse {
+  45% {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -10px var(--accent);
   }
 }
 

@@ -17,7 +17,8 @@ const defaultGames = () =>
     base: game.base,
     custom: false,
     enabled: ENABLED_BY_DEFAULT.includes(game.id),
-    hotkey: null
+    hotkey: null,
+    saturation: 100
   }));
 
 const DEFAULTS = {
@@ -34,6 +35,9 @@ const DEFAULTS = {
   baseRes: '1280x960',
   baseMode: 'auto',
   stretchDesktop: true,
+  stretchScope: 'selected',
+  saturationAll: 100,
+  saturationScope: 'all',
   switchMode: false,
   modeOnToggle: true,
   displayId: 'auto',
@@ -82,7 +86,8 @@ class Store {
         base: game.base || meta.base || data.baseRes,
         custom: !!game.custom,
         enabled: game.enabled !== false,
-        hotkey: game.hotkey || null
+        hotkey: game.hotkey || null,
+        saturation: typeof game.saturation === 'number' ? game.saturation : 100
       };
     });
     if (!data.games.some((game) => game.id === data.activeGameId)) {

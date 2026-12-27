@@ -204,6 +204,26 @@
   };
 
   /* ─────────── Растяг ─────────── */
+  const pulse = () => {
+    document.body.classList.remove('is-toggling');
+    void document.body.offsetWidth;
+    document.body.classList.add('is-toggling');
+    clearTimeout(pulse.timer);
+    pulse.timer = setTimeout(() => document.body.classList.remove('is-toggling'), 760);
+  };
+
+  const setSaturation = (raw) => {
+    const value = Math.max(0, Math.min(200, Math.round(Number(raw) || 100)));
+    const settings = GS.state.settings;
+    if (settings.saturationScope === 'game') {
+      const id = settings.activeGameId;
+      const games = settings.games.map((game) => (game.id === id ? Object.assign({}, game, { saturation: value }) : game));
+      patch({ games });
+    } else {
+      patch({ saturationAll: value });
+    }
+  };
+
   const toggleStretch = async () => {
     if (GS.state.busy) return;
     GS.state.busy = true;
@@ -212,6 +232,7 @@
       const result = await api.toggle();
       if (result && result.error) throw new Error(result.error);
       GS.state.lastError = null;
+      pulse();
       const snap = await api.state();
       applySnapshot(snap);
       refresh();
@@ -386,6 +407,32 @@
       power.classList.add('power--pulse');
       toggleStretch();
     });
+
+    $('stretchScope').addEventListener('click', (event) => {
+      const btn = event.target.closest('button');
+      if (!btn) return;
+      patch({ stretchScope: btn.dataset.v });
+      GS.ui.toast(btn.dataset.v === 'all' ? 'Растяг работает во всех играх' : 'Растяг только для выбранной игры', 'info');
+    });
+
+    $('satScope').addEventListener('click', (event) => {
+      const btn = event.target.closest('button');
+      if (!btn) return;
+      patch({ saturationScope: btn.dataset.v });
+    });
+
+    $('satRange').addEventListener('input', (event) => {
+      const value = Number(event.target.value);
+      event.target.style.setProperty('--fill', `${(value / 200) * 100}%`);
+      const label = $('satValue');
+      if (label) label.textContent = `${value}%`;
+      const badge = $('satBadge');
+      if (badge) {
+        badge.textContent = value === 100 ? 'как есть' : `${value > 100 ? '+' : ''}${value - 100}%`;
+        badge.classList.toggle('tag--accent', value !== 100);
+      }
+    });
+    $('satRange').addEventListener('change', (event) => setSaturation(event.target.value));
 
     $('stretchWhere').addEventListener('click', (event) => {
       const btn = event.target.closest('button');
@@ -622,6 +669,7 @@
       refresh();
     });
     api.on('engine:toggle', (payload) => {
+      pulse();
       if (payload && 'stretched' in payload) {
         GS.state.stretched = !!payload.stretched;
         if ('method' in payload) GS.state.method = payload.method;

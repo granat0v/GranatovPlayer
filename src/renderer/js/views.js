@@ -100,8 +100,8 @@
     const whereHint = $('stretchWhereHint');
     if (whereHint) {
       whereHint.textContent = desktop
-        ? 'Рабочий стол → 4:3, верну при выключении.'
-        : 'Рабочий стол не трогаю — растяг только в игре.';
+        ? 'Рабочий стол тоже станет 4:3 — верну при выключении.'
+        : 'Рабочий стол не трогаю — растяг только в окне игры.';
     }
 
     const caps = document.querySelector('#heroBind .bind-pill__caps');
@@ -143,9 +143,54 @@
       ? `Подогнано под <b>${esc(fitting.nativeRes)}</b> · 4:3 → <b>${esc(fitting.baseRes.replace('x', '×'))}</b>`
       : 'Подгонка недоступна: нет данных о дисплее';
 
-    $('stepGame').textContent = game ? game.name : 'Игра';
-    $('stepKey').textContent = GS.ui.labelFor(GS.ui.normalizeAccelerator(settings.hotkey)) || '—';
-    $('bindModeBadge').textContent = settings.foregroundOnly ? 'только в игре' : 'всегда активен';
+    const hotkeyLabel = GS.ui.splitAccelerator(settings.hotkey).map((part) => GS.ui.labelFor(part)).join(' + ') || '—';
+
+    /* Область растяга: одна игра или все. */
+    const scope = settings.stretchScope === 'all' ? 'all' : 'selected';
+    document.querySelectorAll('#stretchScope button').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.v === scope);
+    });
+    const scopeBadge = $('scopeBadge');
+    if (scopeBadge) scopeBadge.textContent = scope === 'all' ? 'все игры' : 'только выбранная';
+    const scopeHint = $('scopeHint');
+    if (scopeHint) {
+      scopeHint.textContent =
+        scope === 'all'
+          ? 'Растяг включается в любой игре из списка и на рабочем столе.'
+          : `Только «${game ? game.name : 'выбранная игра'}». Другая игра растяг не включит.`;
+    }
+    const scopeGame = $('scopeGame');
+    if (scopeGame) scopeGame.textContent = game ? game.name : '—';
+    const scopeKey = $('scopeKey');
+    if (scopeKey) scopeKey.textContent = hotkeyLabel;
+
+    /* Цветокор: своя насыщенность у игры или одна на всех. */
+    const perGame = settings.saturationScope === 'game';
+    const sat = perGame
+      ? (game && typeof game.saturation === 'number' ? game.saturation : 100)
+      : (typeof settings.saturationAll === 'number' ? settings.saturationAll : 100);
+    const satValue = $('satValue');
+    if (satValue) satValue.textContent = `${sat}%`;
+    const satRange = $('satRange');
+    if (satRange && document.activeElement !== satRange) satRange.value = String(sat);
+    if (satRange) satRange.style.setProperty('--fill', `${(sat / 200) * 100}%`);
+    document.querySelectorAll('#satScope button').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.v === (perGame ? 'game' : 'all'));
+    });
+    const satBadge = $('satBadge');
+    if (satBadge) {
+      const changed = sat !== 100;
+      satBadge.textContent = changed ? `${sat > 100 ? '+' : ''}${sat - 100}%` : 'как есть';
+      satBadge.classList.toggle('tag--accent', changed);
+    }
+    const satHint = $('satHint');
+    if (satHint) {
+      satHint.textContent = GS.state.colorOk === false
+        ? 'Этот драйвер не дал менять насыщенность. Растяг работает без цветокора.'
+        : perGame
+          ? 'У каждой игры своя насыщенность. Применяется вместе с растягом, в оконном и безрамочном режиме.'
+          : 'Одна насыщенность для всех игр. Применяется вместе с растягом, в оконном и безрамочном режиме.';
+    }
 
     if (!document.body.classList.contains('is-rendering')) {
       GS.ui.flashNumber($('statSharp'));
@@ -310,6 +355,8 @@
     $('fitBase').textContent = `${w} × ${hh}`;
     $('fitNote').textContent = fitting && fitting.note ? fitting.note : 'Запустите «Проверить режимы», чтобы узнать, что поддерживает панель.';
     $('fitTag').textContent = fitting && fitting.integer ? 'кратно' : 'авто';
+    const fitKey = $('fitKey');
+    if (fitKey) fitKey.textContent = GS.state.settings.hotkey || 'F8';
 
     const method = GS.state.method;
     $('methodTag').textContent = method ? helpers().methodLabel(method) : 'не применено';
@@ -390,7 +437,7 @@
 
   const renderAbout = () => {
     const info = GS.state.info || {};
-    $('aboutVer').textContent = info.version || GS.state.version || '1.1.0';
+    $('aboutVer').textContent = info.version || GS.state.version || '1.1.2';
     $('factElectron').textContent = String(info.electron || (GS.api.versions && GS.api.versions.electron) || '—').replace(' (preview)', '');
     $('factOs').textContent = info.osVersion || (GS.api.platform === 'win32' ? 'Windows' : GS.api.platform);
   };
