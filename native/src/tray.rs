@@ -99,7 +99,7 @@ struct NOTIFYICONDATAW {
 #[repr(C)]
 struct WNDCLASSW {
     style: u32,
-    lpfnWndProc: Option<extern "system" fn(HWND, u32, usize, isize) -> isize>,
+    lpfnWndProc: Option<unsafe extern "system" fn(HWND, u32, usize, isize) -> isize>,
     cbClsExtra: i32,
     cbWndExtra: i32,
     hInstance: HINSTANCE,
