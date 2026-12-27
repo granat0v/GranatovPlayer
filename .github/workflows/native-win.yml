@@ -7,6 +7,11 @@ on:
       - 'native/**'
       - '.github/workflows/native-win.yml'
   workflow_dispatch:
+    inputs:
+      shot:
+        description: 'Снять скриншот окна и закоммитить в screenshots/'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -71,6 +76,51 @@ jobs:
           $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
           Write-Output ("ok pid={0} ram={1:N1} МБ" -f $p.Id, ($proc.WorkingSet64 / 1MB))
           Stop-Process -Id $p.Id -Force
+
+      - name: Скриншот окна
+        if: inputs.shot
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path 'native/target/release/grtvsprain.exe'
+          $p = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 10
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $sig = @'
+          using System;
+          using System.Runtime.InteropServices;
+          public struct RECT { public int Left, Top, Right, Bottom; }
+          public class Win {
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+          }
+          '@
+          Add-Type -TypeDefinition $sig
+          $p.Refresh()
+          $h = $p.MainWindowHandle
+          if ($h -eq [IntPtr]::Zero) { Write-Output '::error::у процесса нет окна'; exit 1 }
+          [Win]::ShowWindow($h, 9) | Out-Null
+          [Win]::SetForegroundWindow($h) | Out-Null
+          Start-Sleep -Seconds 3
+          $r = New-Object RECT
+          [Win]::GetWindowRect($h, [ref]$r) | Out-Null
+          $w = $r.Right - $r.Left
+          $hgt = $r.Bottom - $r.Top
+          Write-Output "окно $w x $hgt в $($r.Left),$($r.Top)"
+          if ($w -lt 200 -or $hgt -lt 200) { Write-Output '::error::окно слишком маленькое'; exit 1 }
+          $bmp = New-Object System.Drawing.Bitmap $w, $hgt
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+          $out = Join-Path $env:GITHUB_WORKSPACE 'screenshots/native-window.png'
+          $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          Get-Item $out | Select-Object Name, Length
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          git config user.name 'grtv-bot'
+          git config user.email 'actions@users.noreply.github.com'
+          git add screenshots/native-window.png
+          git commit -m 'chore(native): скриншот окна' || Write-Output 'скриншот не изменился'
+          git push
 
       - name: Артефакт
         uses: actions/upload-artifact@v4
