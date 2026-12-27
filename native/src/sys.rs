@@ -516,7 +516,6 @@ pub const DISPLAYCONFIG_SCALING_ASPECT: u32 = 4;
 // GetDisplayConfigBufferSizes отвечает 87 (ERROR_INVALID_PARAMETER).
 const QDC_ALL_PATHS: u32 = 0x1;
 const QDC_ONLY_ACTIVE_PATHS: u32 = 0x2;
-const QDC_DATABASE_CURRENT: u32 = 0x4;
 const SDC_TOPOLOGY_SUPPLIED: u32 = 0x10;
 const SDC_USE_SUPPLIED_DISPLAY_CONFIG: u32 = 0x20;
 const SDC_APPLY: u32 = 0x80;
@@ -679,47 +678,52 @@ fn path_device_name(source: &PathSource) -> String {
     from_wide(&info.name)
 }
 
+/// Одна попытка получить конфигурацию с заданными флагами.
+fn query_once(flags: u32) -> Result<(Vec<DisplayPath>, Vec<ModeInfo>), String> {
+    let (mut path_count, mut mode_count) = (0u32, 0u32);
+    let code = unsafe { GetDisplayConfigBufferSizes(flags, &mut path_count, &mut mode_count) };
+    if code != 0 {
+        return Err(format!("buffer({flags}): {code}"));
+    }
+    if path_count == 0 {
+        return Err(format!("buffer({flags}): путей 0, режимов {mode_count}"));
+    }
+    let mut paths = vec![DisplayPath::default(); path_count as usize];
+    let mut modes = vec![ModeInfo::default(); mode_count as usize];
+    let mode_pointer = if mode_count == 0 {
+        ptr::null_mut()
+    } else {
+        modes.as_mut_ptr()
+    };
+    let code = unsafe {
+        QueryDisplayConfig(
+            flags,
+            &mut path_count,
+            paths.as_mut_ptr(),
+            &mut mode_count,
+            mode_pointer,
+            ptr::null_mut(),
+        )
+    };
+    if code != 0 {
+        return Err(format!("query({flags}): {code}"));
+    }
+    paths.truncate(path_count as usize);
+    modes.truncate(mode_count as usize);
+    Ok((paths, modes))
+}
+
 /// Полная конфигурация дисплеев: пути и режимы, как их видит Windows.
 ///
 /// Флаги перебираем: на виртуальных адаптерах и в удалённых сессиях
 /// `QDC_ONLY_ACTIVE_PATHS` иногда отвечает 87, а `QDC_ALL_PATHS` проходит.
 fn query_config() -> Result<(Vec<DisplayPath>, Vec<ModeInfo>), String> {
     let mut errors: Vec<String> = Vec::new();
-    for flags in [
-        QDC_ONLY_ACTIVE_PATHS,
-        QDC_ALL_PATHS,
-        QDC_ALL_PATHS | QDC_DATABASE_CURRENT,
-    ] {
-        let (mut path_count, mut mode_count) = (0u32, 0u32);
-        let code = unsafe { GetDisplayConfigBufferSizes(flags, &mut path_count, &mut mode_count) };
-        if code != 0 {
-            errors.push(format!("buffer({flags}): {code}"));
-            continue;
+    for flags in [QDC_ONLY_ACTIVE_PATHS, QDC_ALL_PATHS] {
+        match query_once(flags) {
+            Ok(config) => return Ok(config),
+            Err(err) => errors.push(err),
         }
-        if path_count == 0 {
-            errors.push(format!("buffer({flags}): путей 0"));
-            continue;
-        }
-        let mut paths = vec![DisplayPath::default(); path_count as usize];
-        let mut modes = vec![ModeInfo::default(); mode_count.max(1) as usize];
-        let mut current = 0u32;
-        let code = unsafe {
-            QueryDisplayConfig(
-                flags,
-                &mut path_count,
-                paths.as_mut_ptr(),
-                &mut mode_count,
-                modes.as_mut_ptr(),
-                &mut current,
-            )
-        };
-        if code != 0 {
-            errors.push(format!("query({flags}): {code}"));
-            continue;
-        }
-        paths.truncate(path_count as usize);
-        modes.truncate(mode_count as usize);
-        return Ok((paths, modes));
     }
     Err(format!(
         "DisplayConfig недоступен: {} · {}",
