@@ -141,11 +141,7 @@ fn rail(app: &mut App, ctx: &egui::Context) {
                 ui.label(t::micro("Игры"));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let label = if app.scanning { "ищу…" } else { "найти" };
-                    if ui
-                        .add(
-                            egui::Button::new(RichText::new(label).size(10.5).color(t::DIM))
-                                .frame(false),
-                        )
+                    if t::mini_button(ui, label)
                         .on_hover_text("Поиск игр в Steam и Epic")
                         .clicked()
                     {
@@ -292,13 +288,13 @@ fn main_panel(app: &mut App, ctx: &egui::Context) {
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     header(app, ui);
-                    ui.add_space(14.0);
+                    ui.add_space(10.0);
                     control_card(app, ui);
-                    ui.add_space(10.0);
+                    ui.add_space(8.0);
                     color_card(app, ui);
-                    ui.add_space(10.0);
+                    ui.add_space(8.0);
                     behaviour_card(app, ui);
-                    ui.add_space(10.0);
+                    ui.add_space(8.0);
                     diagnostics_card(app, ui);
                     ui.add_space(6.0);
                 });
@@ -525,25 +521,21 @@ fn color_card(app: &mut App, ui: &mut Ui) {
                 .size(11.0)
                 .color(t::FAINT),
         );
-        ui.add_space(10.0);
+        ui.add_space(8.0);
         if t::slider(ui, &mut saturation, 200) {
             changed = true;
         }
-        ui.add_space(8.0);
-        t::swatches(ui, saturation);
-        ui.add_space(6.0);
+        ui.add_space(10.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("как есть").size(9.5).color(t::FAINT));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(
-                    RichText::new(format!("{saturation} %"))
-                        .size(9.5)
-                        .color(t::FAINT),
-                );
+            t::curve_plot(ui, saturation, Vec2::new(128.0, 64.0));
+            ui.add_space(14.0);
+            ui.vertical(|ui| {
+                let width = ui.available_width();
+                ui.set_width(width);
+                t::swatches(ui, saturation, 64.0);
             });
         });
-        ui.add_space(10.0);
-        t::hairline(ui);
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.label(RichText::new("Включается").size(10.5).color(t::FAINT));
             ui.label(

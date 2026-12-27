@@ -155,7 +155,7 @@ pub fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
         .fill(SURFACE)
         .stroke(hair())
         .rounding(Rounding::same(RADIUS))
-        .inner_margin(egui::Margin::symmetric(18.0, 16.0))
+        .inner_margin(egui::Margin::symmetric(16.0, 14.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui);
@@ -360,6 +360,36 @@ pub fn setting_row(ui: &mut Ui, title: &str, note: &str, value: &mut bool) -> bo
     changed
 }
 
+/// Маленькая кнопка в шапке списка.
+pub fn mini_button(ui: &mut Ui, text: &str) -> Response {
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        FontId::new(10.0, FontFamily::Proportional),
+        DIM,
+    );
+    let (rect, response) = ui.allocate_exact_size(
+        Vec2::new(galley.size().x + 16.0, 20.0),
+        Sense::click(),
+    );
+    let fill = if response.hovered() {
+        SURFACE_3
+    } else {
+        SURFACE_2
+    };
+    ui.painter().rect_filled(rect, Rounding::same(5.0), fill);
+    ui.painter()
+        .rect_stroke(rect, Rounding::same(5.0), hair());
+    ui.painter().galley(
+        egui::pos2(
+            rect.center().x - galley.size().x / 2.0,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        DIM,
+    );
+    response
+}
+
 /// Ключ-подсказка: `F8`.
 pub fn kbd(ui: &mut Ui, text: &str) {
     let galley = ui.painter().layout_no_wrap(
@@ -429,29 +459,98 @@ fn lighten(color: Color32, amount: u8) -> Color32 {
     )
 }
 
-/// Образцы «как есть / как будет» — предпросмотр цветокора без вмешательства
-/// в гамму дисплея.
-pub fn swatches(ui: &mut Ui, percent: u32) {
+/// График кривой: по горизонтали — значение канала, по вертикали — после
+/// цветокора. Диагональ — «как есть».
+pub fn curve_plot(ui: &mut Ui, percent: u32, size: Vec2) {
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter()
+        .rect_filled(rect, Rounding::same(6.0), Color32::from_rgb(12, 13, 16));
+    ui.painter()
+        .rect_stroke(rect, Rounding::same(6.0), hair());
+    let inner = rect.shrink(7.0);
+    for step in 1..4 {
+        let fraction = step as f32 / 4.0;
+        let x = inner.left() + inner.width() * fraction;
+        let y = inner.top() + inner.height() * fraction;
+        ui.painter().line_segment(
+            [egui::pos2(x, inner.top()), egui::pos2(x, inner.bottom())],
+            Stroke::new(1.0, Color32::from_rgb(22, 24, 29)),
+        );
+        ui.painter().line_segment(
+            [egui::pos2(inner.left(), y), egui::pos2(inner.right(), y)],
+            Stroke::new(1.0, Color32::from_rgb(22, 24, 29)),
+        );
+    }
+    ui.painter().line_segment(
+        [
+            egui::pos2(inner.left(), inner.bottom()),
+            egui::pos2(inner.right(), inner.top()),
+        ],
+        Stroke::new(1.0, Color32::from_rgb(48, 52, 60)),
+    );
+    let steps = 72;
+    let mut previous: Option<egui::Pos2> = None;
+    for step in 0..=steps {
+        let value = step as f32 / steps as f32;
+        let output = crate::engine::curve(value, percent);
+        let point = egui::pos2(
+            inner.left() + inner.width() * value,
+            inner.bottom() - inner.height() * output,
+        );
+        if let Some(prev) = previous {
+            ui.painter()
+                .line_segment([prev, point], Stroke::new(1.6, ACCENT));
+        }
+        previous = Some(point);
+    }
+}
+
+/// Образцы «как есть / как будет»: две полосы и подпись.
+pub fn swatches(ui: &mut Ui, percent: u32, height: f32) {
     let samples = [
-        Color32::from_rgb(214, 72, 72),
-        Color32::from_rgb(230, 160, 62),
-        Color32::from_rgb(70, 190, 116),
-        Color32::from_rgb(64, 130, 232),
-        Color32::from_rgb(148, 96, 232),
-        Color32::from_rgb(220, 112, 184),
+        Color32::from_rgb(186, 86, 86),
+        Color32::from_rgb(196, 150, 70),
+        Color32::from_rgb(84, 164, 108),
+        Color32::from_rgb(78, 126, 190),
+        Color32::from_rgb(130, 98, 196),
+        Color32::from_rgb(190, 100, 160),
     ];
     let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    let caption = 12.0;
+    let row = ((height - caption - 5.0) / 2.0).max(8.0);
     let cell = (width - 5.0 * 4.0) / 6.0;
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 30.0), Sense::hover());
     for (index, sample) in samples.iter().enumerate() {
         let left = rect.left() + index as f32 * (cell + 4.0);
-        let top = egui::Rect::from_min_size(egui::pos2(left, rect.top()), Vec2::new(cell, 13.0));
-        let bottom = egui::Rect::from_min_size(egui::pos2(left, rect.top() + 17.0), Vec2::new(cell, 13.0));
+        let top = egui::Rect::from_min_size(egui::pos2(left, rect.top()), Vec2::new(cell, row));
+        let bottom = egui::Rect::from_min_size(
+            egui::pos2(left, rect.top() + row + 3.0),
+            Vec2::new(cell, row),
+        );
         ui.painter()
             .rect_filled(top, Rounding::same(3.0), *sample);
         ui.painter()
             .rect_filled(bottom, Rounding::same(3.0), boost(*sample, percent));
     }
+    let baseline = rect.bottom() - caption / 2.0;
+    ui.painter().text(
+        egui::pos2(rect.left(), baseline),
+        Align2::LEFT_CENTER,
+        "как есть",
+        FontId::new(9.0, FontFamily::Proportional),
+        FAINT,
+    );
+    ui.painter().text(
+        egui::pos2(rect.right(), baseline),
+        Align2::RIGHT_CENTER,
+        if percent == 100 {
+            "без изменений".to_string()
+        } else {
+            format!("{percent} %")
+        },
+        FontId::new(9.0, FontFamily::Proportional),
+        FAINT,
+    );
 }
 
 /// Тот же расчёт, что и в гамма-таблице, — только для предпросмотра.
