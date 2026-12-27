@@ -29,8 +29,10 @@ pub struct Engine {
     pub gamma_repairs: u32,
     ramps: HashMap<String, Vec<u16>>,
     target: Option<(String, Vec<u16>)>,
-    /// Таблица «до затемнения»: смена режима проходит в чёрном кадре.
-    dim_base: Option<(String, Vec<u16>)>,
+    /// Исходная калибровка дисплея — нужна, чтобы вернуть её после затемнения.
+    original: Option<(String, Vec<u16>)>,
+    /// Идёт затемнение: смена режима проходит в чёрном кадре.
+    dimming: bool,
 }
 
 impl Engine {
@@ -44,7 +46,8 @@ impl Engine {
             gamma_repairs: 0,
             ramps: HashMap::new(),
             target: None,
-            dim_base: None,
+            original: None,
+            dimming: false,
         };
         engine.recover();
         engine.refresh();
@@ -277,6 +280,7 @@ impl Engine {
             .entry(device.clone())
             .or_insert_with(|| sys::read_gamma(&device).unwrap_or_else(linear_ramp))
             .clone();
+        self.original = Some((device.clone(), original.clone()));
         let ramp = build_ramp(&original, percent);
         if sys::write_gamma(&device, &ramp) {
             self.gamma = percent;
@@ -306,24 +310,31 @@ impl Engine {
         }
     }
 
+    /// Что должно быть на экране, когда затемнение снимется.
+    fn wanted_ramp(&mut self) -> Option<(String, Vec<u16>)> {
+        if let Some((device, ramp)) = &self.target {
+            return Some((device.clone(), ramp.clone()));
+        }
+        if let Some((device, ramp)) = &self.original {
+            return Some((device.clone(), ramp.clone()));
+        }
+        let device = self.primary()?.device.clone();
+        let ramp = sys::read_gamma(&device).unwrap_or_else(linear_ramp);
+        self.original = Some((device.clone(), ramp.clone()));
+        Some((device, ramp))
+    }
+
     /// Затемнить экран на `level` (0…1) через гамма-таблицу.
     ///
     /// Так смена режима проходит в чёрном кадре: игрок видит плавное затухание,
     /// а не вспышку драйвера при переключении разрешения. Окно-оверлей тут не
     /// нужен, поэтому затемнение работает и когда окно свёрнуто в трей.
     pub fn screen_dim(&mut self, level: f32) {
-        let device = match self.primary() {
-            Some(monitor) => monitor.device.clone(),
+        let (device, base) = match self.wanted_ramp() {
+            Some(pair) => pair,
             None => return,
         };
-        if self.dim_base.is_none() {
-            let base = sys::read_gamma(&device).unwrap_or_else(linear_ramp);
-            self.dim_base = Some((device.clone(), base));
-        }
-        let base = match &self.dim_base {
-            Some((_, base)) => base.clone(),
-            None => return,
-        };
+        self.dimming = true;
         let level = level.clamp(0.0, 1.0);
         let mut ramp = vec![0u16; 768];
         for index in 0..768 {
@@ -335,17 +346,17 @@ impl Engine {
 
     /// Идёт затемнение: возврат гаммы должен подождать.
     pub fn dim_active(&self) -> bool {
-        self.dim_base.is_some()
+        self.dimming
     }
 
-    /// Вернуть таблицу, которая была до затемнения.
+    /// Снять затемнение и показать то, что должно быть: цветокор или
+    /// исходную калибровку дисплея.
     pub fn screen_restore(&mut self) {
-        if let Some((device, ramp)) = self.dim_base.take() {
+        self.dimming = false;
+        if self.target.is_some() {
+            let _ = self.ensure_gamma();
+        } else if let Some((device, ramp)) = self.original.clone() {
             sys::write_gamma(&device, &ramp);
-            // Если цветокор должен быть включён, вернём и его.
-            if self.target.is_some() {
-                let _ = self.ensure_gamma();
-            }
         }
     }
 
@@ -356,8 +367,11 @@ impl Engine {
             return;
         }
         let saved: Vec<(String, Vec<u16>)> = self.ramps.drain().collect();
-        for (device, ramp) in saved {
-            sys::write_gamma(&device, &ramp);
+        for (device, ramp) in &saved {
+            sys::write_gamma(device, ramp);
+        }
+        if let Some(first) = saved.first() {
+            self.original = Some(first.clone());
         }
         self.gamma = 100;
     }
