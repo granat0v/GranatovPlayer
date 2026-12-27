@@ -9,6 +9,7 @@ mod engine;
 mod hotkey;
 mod store;
 mod sys;
+mod tray;
 mod watcher;
 
 use egui::{Align, Align2, Color32, FontFamily, FontId, Frame, Layout, RichText, Rounding, Stroke, Vec2};
@@ -35,6 +36,9 @@ fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|arg| arg == "--check") {
         std::process::exit(run_check());
+    }
+    if args.iter().any(|arg| arg == "--selftest") {
+        std::process::exit(run_selftest());
     }
     let dump_path = arg_value(&args, "--render-dump");
     if let Some(path) = dump_path.clone() {
@@ -118,6 +122,7 @@ fn native_options(size: [f32; 2], renderer: eframe::Renderer) -> eframe::NativeO
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(size)
             .with_min_inner_size([760.0, 560.0])
+            .with_icon(window_icon())
             .with_title("grtvSprain"),
         ..Default::default()
     }
@@ -133,6 +138,144 @@ fn log_line(text: &str) {
         .open(dir.join("native-log.txt"))
     {
         let _ = writeln!(file, "{text}");
+    }
+}
+
+fn window_icon() -> egui::IconData {
+    let fallback = egui::IconData {
+        rgba: vec![255; 4],
+        width: 1,
+        height: 1,
+    };
+    let bytes = include_bytes!("../assets/icon.png");
+    let decoder = match png::Decoder::new(std::io::Cursor::new(&bytes[..])) {
+        Ok(decoder) => decoder,
+        Err(_) => return fallback,
+    };
+    let mut reader = match decoder.read_info() {
+        Ok(reader) => reader,
+        Err(_) => return fallback,
+    };
+    let mut buffer = vec![0; reader.output_buffer_size()];
+    let info = match reader.next_frame(&mut buffer) {
+        Ok(info) => info,
+        Err(_) => return fallback,
+    };
+    let mut rgba = buffer[..info.buffer_size()].to_vec();
+    if info.color_type == png::ColorType::Rgb {
+        let mut expanded = Vec::with_capacity(rgba.len() / 3 * 4);
+        for pixel in rgba.chunks_exact(3) {
+            expanded.extend_from_slice(pixel);
+            expanded.push(255);
+        }
+        rgba = expanded;
+    }
+    if rgba.len() != (info.width * info.height * 4) as usize {
+        return fallback;
+    }
+    egui::IconData {
+        rgba,
+        width: info.width,
+        height: info.height,
+    }
+}
+
+/// Проверка моста к дисплею на живой машине: режим 4:3, гамма, возврат.
+fn run_selftest() -> i32 {
+    let mut lines: Vec<String> = Vec::new();
+    let mut ok = true;
+    let monitors = sys::monitors();
+    let monitor = match monitors
+        .iter()
+        .find(|monitor| monitor.primary)
+        .or_else(|| monitors.first())
+    {
+        Some(monitor) => monitor.clone(),
+        None => {
+            println!("нет дисплеев");
+            return 1;
+        }
+    };
+    lines.push(format!(
+        "старт: {} {}×{} (нативно {}×{})",
+        monitor.device, monitor.width, monitor.height, monitor.native_width, monitor.native_height
+    ));
+
+    let target = (800u32, 600u32);
+    match sys::set_mode(&monitor.device, target.0, target.1, monitor.refresh, sys::DMDFO_STRETCH) {
+        Ok(()) => {
+            let after = sys::monitors()
+                .into_iter()
+                .find(|item| item.device == monitor.device);
+            let reached = after
+                .as_ref()
+                .map(|item| (item.width, item.height) == target)
+                .unwrap_or(false);
+            lines.push(format!(
+                "растяг 800×600: {}",
+                if reached { "режим применён" } else { "режим не подтвердился" }
+            ));
+            if !reached {
+                ok = false;
+            }
+        }
+        Err(err) => {
+            lines.push(format!("растяг 800×600: {err}"));
+            ok = false;
+        }
+    }
+
+    let original = sys::read_gamma(&monitor.device);
+    let mut engine = engine::Engine::new();
+    engine.set_gamma(150);
+    let boosted = sys::read_gamma(&monitor.device);
+    let changed = match (&original, &boosted) {
+        (Some(before), Some(after)) => before != after,
+        _ => false,
+    };
+    lines.push(format!(
+        "цветокор 150 %: {}",
+        if changed { "гамма изменилась" } else { "гамма не изменилась" }
+    ));
+    if !changed {
+        ok = false;
+    }
+    engine.reset_gamma();
+    let restored = sys::read_gamma(&monitor.device);
+    if let (Some(before), Some(after)) = (&original, &restored) {
+        let same = before == after;
+        lines.push(format!(
+            "возврат цвета: {}",
+            if same { "исходная гамма" } else { "гамма не совпала" }
+        ));
+        if !same {
+            ok = false;
+        }
+    }
+
+    let _ = sys::set_mode(
+        &monitor.device,
+        monitor.native_width.max(1024),
+        monitor.native_height.max(768),
+        monitor.refresh,
+        sys::DMDFO_DEFAULT,
+    );
+    let back = sys::monitors()
+        .into_iter()
+        .find(|item| item.device == monitor.device);
+    lines.push(format!(
+        "возврат режима: {}",
+        back.map(|item| format!("{}×{}", item.width, item.height))
+            .unwrap_or_else(|| "дисплей пропал".to_string())
+    ));
+
+    let text = lines.join("\n");
+    let _ = std::fs::write("native-selftest.txt", &text);
+    println!("{text}");
+    if ok {
+        0
+    } else {
+        1
     }
 }
 
@@ -233,13 +376,18 @@ struct App {
     anim: f32,
     /// Режим рендера в PNG: события окна и наблюдение за фокусом не нужны.
     headless: bool,
+    tray: Option<std::sync::mpsc::Receiver<tray::TrayEvent>>,
+    quitting: bool,
 }
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         install_fonts(&cc.egui_ctx);
         install_style(&cc.egui_ctx);
-        App::build()
+        let mut app = App::build();
+        tray::set_context(cc.egui_ctx.clone());
+        app.tray = Some(tray::start());
+        app
     }
 
     fn build() -> Self {
@@ -270,6 +418,8 @@ impl App {
             error: hotkey_error,
             anim: 0.0,
             headless: false,
+            tray: None,
+            quitting: false,
         }
     }
 
@@ -299,6 +449,12 @@ impl App {
     fn draw(&mut self, ctx: &egui::Context) {
         if !self.headless {
             self.pump_events();
+            self.pump_tray(ctx);
+            if ctx.input(|input| input.viewport().close_requested()) && !self.quitting {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                self.status = "Свёрнуто в трей".to_string();
+            }
         }
         let target = if self.stretched() { 1.0 } else { 0.0 };
         self.anim = if self.headless {
@@ -368,6 +524,31 @@ impl App {
         }
         if focus_changed {
             self.on_focus_changed();
+        }
+    }
+
+    fn pump_tray(&mut self, ctx: &egui::Context) {
+        let mut events = Vec::new();
+        if let Some(receiver) = &self.tray {
+            while let Ok(event) = receiver.try_recv() {
+                events.push(event);
+            }
+        }
+        for event in events {
+            match event {
+                tray::TrayEvent::Show => {
+                    self.quitting = false;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                tray::TrayEvent::Toggle => self.toggle(),
+                tray::TrayEvent::Quit => {
+                    self.quitting = true;
+                    self.engine.release();
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
         }
     }
 
