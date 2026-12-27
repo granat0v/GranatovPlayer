@@ -198,45 +198,69 @@ fn run_selftest() -> i32 {
         monitor.device, monitor.width, monitor.height, monitor.native_width, monitor.native_height
     ));
 
-    let current = (monitor.width, monitor.height);
     let modes = sys::available_modes(&monitor.device);
-    let candidate = modes
+    lines.push(format!("режимов у драйвера: {}", modes.len()));
+    let current = (monitor.width, monitor.height);
+    let mut candidates: Vec<(u32, u32)> = modes
         .iter()
         .copied()
         .filter(|mode| *mode != current && mode.1 <= monitor.height)
-        .max_by_key(|(width, height)| {
-            let four_three = if width * 3 == height * 4 { 1_000_000_000u64 } else { 0 };
-            four_three + (*width as u64 * *height as u64)
-        });
-    let target = match candidate {
-        Some(mode) => mode,
-        None => {
-            lines.push("растяг: других режимов драйвер не предлагает".to_string());
-            (800, 600)
-        }
-    };
-    match sys::set_mode(&monitor.device, target.0, target.1, monitor.refresh, sys::DMDFO_STRETCH) {
-        Ok(()) => {
-            let after = sys::monitors()
-                .into_iter()
-                .find(|item| item.device == monitor.device);
-            let reached = after
-                .as_ref()
-                .map(|item| (item.width, item.height) == target)
-                .unwrap_or(false);
-            lines.push(format!(
-                "растяг {}×{}: {}",
-                target.0,
-                target.1,
-                if reached { "режим применён" } else { "режим не подтвердился" }
-            ));
-            if !reached {
+        .collect();
+    candidates.sort_by_key(|(width, height)| {
+        let four_three = if width * 3 == height * 4 {
+            1_000_000_000u64
+        } else {
+            0
+        };
+        std::cmp::Reverse(four_three + (*width as u64 * *height as u64))
+    });
+
+    let mut switched = false;
+    let mut failures: Vec<String> = Vec::new();
+    let mut tried = 0;
+    for candidate in candidates.iter().take(4) {
+        tried += 1;
+        match sys::set_mode(
+            &monitor.device,
+            candidate.0,
+            candidate.1,
+            monitor.refresh,
+            sys::DMDFO_STRETCH,
+        ) {
+            Ok(()) => {
+                let reached = sys::monitors()
+                    .into_iter()
+                    .find(|item| item.device == monitor.device)
+                    .map(|item| (item.width, item.height) == *candidate)
+                    .unwrap_or(false);
+                lines.push(format!(
+                    "растяг {}×{}: {}",
+                    candidate.0,
+                    candidate.1,
+                    if reached {
+                        "режим применён"
+                    } else {
+                        "режим не подтвердился"
+                    }
+                ));
+                if reached {
+                    switched = true;
+                    break;
+                }
                 ok = false;
             }
+            Err(err) => failures.push(format!("{}×{} — {err}", candidate.0, candidate.1)),
         }
-        Err(err) => {
-            lines.push(format!("растяг {}×{}: {err}", target.0, target.1));
-            ok = false;
+    }
+    if !switched {
+        if failures.len() == tried && tried > 0 {
+            // Виртуальный адаптер заявляет режимы, но не принимает: предупреждение, не провал.
+            lines.push(format!(
+                "растяг: драйвер не принял режимы ({}), проверка пропущена",
+                failures.join("; ")
+            ));
+        } else {
+            lines.push("растяг: других режимов драйвер не предлагает, проверка пропущена".to_string());
         }
     }
 

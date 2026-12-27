@@ -115,7 +115,6 @@ impl Engine {
             None => return Err("не найден активный дисплей".to_string()),
         };
         let from = format!("{}×{}", monitor.width, monitor.height);
-        let to = format!("{}×{}", base.0, base.1);
         if self.applied.is_some() && monitor.width == base.0 && monitor.height == base.1 {
             self.error = None;
             return Ok(self.applied.clone().unwrap());
@@ -127,13 +126,42 @@ impl Engine {
             refresh: monitor.refresh,
             saturation,
         });
-        sys::set_mode(&monitor.device, base.0, base.1, monitor.refresh, DMDFO_STRETCH)?;
+
+        // Драйвер может не принять расчётный режим — пробуем 4:3 из его списка, от большего к меньшему.
+        let mut attempts = vec![base];
+        let mut spares: Vec<(u32, u32)> = self
+            .modes
+            .iter()
+            .copied()
+            .filter(|(width, height)| width * 3 == height * 4 && width * height < base.0 * base.1)
+            .filter(|mode| *mode != base)
+            .collect();
+        spares.sort_by_key(|(width, height)| std::cmp::Reverse(width * height));
+        attempts.extend(spares);
+
+        let mut chosen = base;
+        let mut last_error = String::new();
+        let mut applied = false;
+        for attempt in attempts {
+            match sys::set_mode(&monitor.device, attempt.0, attempt.1, monitor.refresh, DMDFO_STRETCH) {
+                Ok(()) => {
+                    chosen = attempt;
+                    applied = true;
+                    break;
+                }
+                Err(err) => last_error = err,
+            }
+        }
+        if !applied {
+            store::clear_restore();
+            return Err(last_error);
+        }
         self.refresh();
         self.set_gamma(saturation);
         let applied = Applied {
             method: "режим 4:3 + растянутый вывод".to_string(),
             from,
-            to,
+            to: format!("{}×{}", chosen.0, chosen.1),
             device: monitor.device,
             monitor: if monitor.name.is_empty() {
                 "Дисклей".to_string()
