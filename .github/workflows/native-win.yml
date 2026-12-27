@@ -53,7 +53,7 @@ jobs:
         run: |
           $exe = Resolve-Path 'target/release/grtvsprain.exe'
           $p = Start-Process $exe -ArgumentList '--check' -PassThru -Wait -NoNewWindow
-          if (Test-Path native-check.txt) { Get-Content native-check.txt | ForEach-Object { Write-Output $_ } }
+          if (Test-Path native-check.txt) { Get-Content native-check.txt | ForEach-Object { Write-Output $_; Write-Output "::notice::$_" } }
           if ($p.ExitCode -ne 0) {
             Write-Output "::error::диагностика вернула код $($p.ExitCode)"
             if (Test-Path native-check.txt) {
