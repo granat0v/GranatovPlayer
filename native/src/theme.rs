@@ -1,7 +1,8 @@
-//! Визуальный язык приложения: палитра, типографика и готовые элементы.
+//! Визуальный язык: палитра, шрифты и элементы управления.
 //!
-//! Правила простые: почти чёрный фон, один сдержанный акцент, тонкие
-//! волосяные линии вместо рамок и теней, шаг сетки 8 px, три веса шрифта.
+//! Правила: почти чёрный фон, один акцент, волосяные линии вместо рамок,
+//! никаких градиентов, свечений, теней и эмодзи. Шаг сетки 8 px, радиусы
+//! 6/8/12 только там, где элемент действительно нажимается.
 
 use egui::{
     Align, Align2, Color32, FontFamily, FontId, Frame, Layout, Response, RichText, Rounding, Sense,
@@ -9,35 +10,35 @@ use egui::{
 };
 
 // ── палитра ────────────────────────────────────────────────────────────────
-pub const BG: Color32 = Color32::from_rgb(9, 10, 12);
-pub const SURFACE: Color32 = Color32::from_rgb(15, 16, 19);
-pub const SURFACE_2: Color32 = Color32::from_rgb(20, 22, 26);
-pub const SURFACE_3: Color32 = Color32::from_rgb(26, 29, 34);
-pub const HAIRLINE: Color32 = Color32::from_rgb(31, 34, 39);
-pub const TEXT: Color32 = Color32::from_rgb(231, 233, 237);
-pub const DIM: Color32 = Color32::from_rgb(138, 143, 152);
-pub const FAINT: Color32 = Color32::from_rgb(93, 98, 108);
+pub const BG: Color32 = Color32::from_rgb(10, 11, 13);
+pub const RAIL: Color32 = Color32::from_rgb(7, 8, 10);
+pub const SURFACE: Color32 = Color32::from_rgb(17, 19, 23);
+pub const SURFACE_2: Color32 = Color32::from_rgb(23, 26, 31);
+pub const SURFACE_3: Color32 = Color32::from_rgb(30, 34, 40);
+pub const HAIRLINE: Color32 = Color32::from_rgb(35, 38, 44);
+pub const HAIRLINE_SOFT: Color32 = Color32::from_rgb(25, 28, 33);
+pub const TEXT: Color32 = Color32::from_rgb(236, 238, 241);
+pub const DIM: Color32 = Color32::from_rgb(154, 160, 170);
+pub const FAINT: Color32 = Color32::from_rgb(107, 114, 128);
 pub const ACCENT: Color32 = Color32::from_rgb(126, 116, 255);
-pub const ACCENT_HAIRLINE: Color32 = Color32::from_rgb(56, 51, 96);
+pub const ACCENT_TEXT: Color32 = Color32::from_rgb(185, 179, 255);
 pub const ON: Color32 = Color32::from_rgb(61, 214, 140);
-pub const ON_HAIRLINE: Color32 = Color32::from_rgb(30, 62, 47);
 pub const DANGER: Color32 = Color32::from_rgb(229, 112, 110);
 
-pub const RADIUS: f32 = 10.0;
-pub const RADIUS_SM: f32 = 6.0;
 pub const GAP: f32 = 8.0;
+pub const EYEBROW: f32 = 84.0;
 
 // ── типографика ────────────────────────────────────────────────────────────
 pub fn semi() -> FontFamily {
     FontFamily::Name("semi".into())
 }
 
-pub fn title(text: impl Into<String>) -> RichText {
-    RichText::new(text).size(19.0).family(semi()).color(TEXT)
+pub fn display(text: impl Into<String>) -> RichText {
+    RichText::new(text).size(28.0).family(semi()).color(TEXT)
 }
 
-pub fn subtitle(text: impl Into<String>) -> RichText {
-    RichText::new(text).size(12.0).color(DIM)
+pub fn heading(text: impl Into<String>) -> RichText {
+    RichText::new(text).size(14.0).family(semi()).color(TEXT)
 }
 
 pub fn label(text: impl Into<String>) -> RichText {
@@ -45,17 +46,25 @@ pub fn label(text: impl Into<String>) -> RichText {
 }
 
 pub fn body(text: impl Into<String>) -> RichText {
-    RichText::new(text).size(12.0).color(DIM)
+    RichText::new(text).size(11.5).color(DIM)
 }
 
 pub fn micro(text: impl Into<String>) -> RichText {
     RichText::new(text.into().to_uppercase())
         .size(9.5)
         .color(FAINT)
+        .family(semi())
 }
 
 pub fn value(text: impl Into<String>) -> RichText {
     RichText::new(text).size(13.0).family(semi()).color(TEXT)
+}
+
+pub fn mono(text: impl Into<String>) -> RichText {
+    RichText::new(text)
+        .size(11.0)
+        .family(FontFamily::Monospace)
+        .color(DIM)
 }
 
 pub fn install(ctx: &egui::Context) {
@@ -91,57 +100,42 @@ pub fn install(ctx: &egui::Context) {
 
     let mut style = (*ctx.style()).clone();
     style.text_styles = [
-        (
-            egui::TextStyle::Heading,
-            FontId::new(19.0, semi()),
-        ),
-        (
-            egui::TextStyle::Body,
-            FontId::new(12.5, FontFamily::Proportional),
-        ),
-        (
-            egui::TextStyle::Button,
-            FontId::new(12.0, FontFamily::Proportional),
-        ),
-        (
-            egui::TextStyle::Small,
-            FontId::new(11.0, FontFamily::Proportional),
-        ),
-        (
-            egui::TextStyle::Monospace,
-            FontId::new(11.5, FontFamily::Monospace),
-        ),
+        (egui::TextStyle::Heading, FontId::new(14.0, semi())),
+        (egui::TextStyle::Body, FontId::new(12.0, FontFamily::Proportional)),
+        (egui::TextStyle::Button, FontId::new(12.0, FontFamily::Proportional)),
+        (egui::TextStyle::Small, FontId::new(10.5, FontFamily::Proportional)),
+        (egui::TextStyle::Monospace, FontId::new(11.0, FontFamily::Monospace)),
     ]
     .into();
     style.spacing.item_spacing = Vec2::new(6.0, 6.0);
     style.spacing.button_padding = Vec2::new(10.0, 5.0);
-    style.spacing.interact_size.y = 26.0;
-    style.spacing.scroll.bar_width = 6.0;
+    style.spacing.interact_size.y = 24.0;
+    style.spacing.scroll.bar_width = 5.0;
     ctx.set_style(style);
 
     let mut visuals = egui::Visuals::dark();
     visuals.override_text_color = Some(TEXT);
     visuals.panel_fill = BG;
     visuals.window_fill = SURFACE;
-    visuals.extreme_bg_color = Color32::from_rgb(7, 8, 10);
+    visuals.extreme_bg_color = Color32::from_rgb(8, 9, 11);
     visuals.faint_bg_color = SURFACE_2;
-    visuals.selection.bg_fill = Color32::from_rgb(48, 44, 88);
+    visuals.selection.bg_fill = Color32::from_rgb(44, 40, 82);
     visuals.selection.stroke = Stroke::new(1.0, TEXT);
     visuals.hyperlink_color = ACCENT;
-    visuals.window_rounding = Rounding::same(12.0);
+    visuals.window_rounding = Rounding::same(10.0);
     visuals.menu_rounding = Rounding::same(8.0);
-    visuals.widgets.noninteractive.bg_fill = SURFACE;
-    visuals.widgets.noninteractive.weak_bg_fill = SURFACE;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE);
+    visuals.widgets.noninteractive.bg_fill = BG;
+    visuals.widgets.noninteractive.weak_bg_fill = BG;
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE_SOFT);
     visuals.widgets.inactive.bg_fill = SURFACE_2;
     visuals.widgets.inactive.weak_bg_fill = SURFACE_2;
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, HAIRLINE);
     visuals.widgets.hovered.bg_fill = SURFACE_3;
     visuals.widgets.hovered.weak_bg_fill = SURFACE_3;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, Color32::from_rgb(44, 48, 56));
-    visuals.widgets.active.bg_fill = Color32::from_rgb(33, 36, 42);
-    visuals.widgets.active.weak_bg_fill = Color32::from_rgb(33, 36, 42);
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0, ACCENT_HAIRLINE);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, Color32::from_rgb(48, 52, 60));
+    visuals.widgets.active.bg_fill = Color32::from_rgb(38, 42, 49);
+    visuals.widgets.active.weak_bg_fill = Color32::from_rgb(38, 42, 49);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0, Color32::from_rgb(66, 60, 120));
     ctx.set_visuals(visuals);
 }
 
@@ -149,105 +143,128 @@ pub fn hair() -> Stroke {
     Stroke::new(1.0, HAIRLINE)
 }
 
-/// Карточка: поверхность, волосяная рамка, внутренний отступ.
-pub fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    Frame::none()
-        .fill(SURFACE)
-        .stroke(hair())
-        .rounding(Rounding::same(RADIUS))
-        .inner_margin(egui::Margin::symmetric(16.0, 13.0))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            add(ui);
-        });
-}
-
+/// Волосяная линия на всю ширину.
 pub fn hairline(ui: &mut Ui) {
-    ui.add_space(GAP);
     let width = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 1.0), Sense::hover());
     ui.painter().rect_filled(rect, Rounding::same(0.0), HAIRLINE);
-    ui.add_space(GAP);
 }
 
-/// Заголовок секции: микро-подпись + пояснение справа.
-pub fn section_head(ui: &mut Ui, text: &str, note: Option<&str>) {
-    ui.horizontal(|ui| {
-        ui.label(micro(text));
-        if let Some(note) = note {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new(note).size(10.5).color(FAINT));
-            });
-        }
+/// Линия с отступом сверху и снизу.
+pub fn rule(ui: &mut Ui, space: f32) {
+    ui.add_space(space);
+    hairline(ui);
+    ui.add_space(space);
+}
+
+/// Секция в редакционном стиле: слева узкая колонка с надписью, справа — суть.
+/// Никакой «карточки»: разделяет только волосяная линия над заголовком.
+pub fn section(ui: &mut Ui, title: &str, note: Option<&str>, add: impl FnOnce(&mut Ui)) {
+    hairline(ui);
+    ui.add_space(14.0);
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(
+            Vec2::new(EYEBROW, 28.0),
+            Layout::top_down(Align::Min),
+            |ui| {
+                ui.add_space(2.0);
+                ui.label(micro(title));
+                if let Some(note) = note {
+                    ui.add_space(2.0);
+                    ui.label(RichText::new(note).size(10.0).color(FAINT));
+                }
+            },
+        );
+        ui.vertical(|ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
+        });
     });
-    ui.add_space(4.0);
+    ui.add_space(16.0);
 }
 
-pub fn chip(ui: &mut Ui, text: &str, tone: Tone) {
-    let (fill, stroke, color) = match tone {
-        Tone::Neutral => (SURFACE_2, HAIRLINE, DIM),
-        Tone::Accent => (
-            Color32::from_rgb(28, 26, 45),
-            ACCENT_HAIRLINE,
-            Color32::from_rgb(168, 160, 255),
-        ),
-        Tone::On => (ON_HAIRLINE, Color32::from_rgb(36, 74, 55), ON),
+/// Сплошная кнопка основного действия.
+pub fn primary_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        FontId::new(12.0, semi()),
+        Color32::from_rgb(12, 12, 18),
+    );
+    let size = Vec2::new(galley.size().x + 28.0, 32.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let base = if enabled { ACCENT } else { Color32::from_rgb(48, 46, 70) };
+    let fill = if !enabled {
+        base
+    } else if response.is_pointer_button_down_on() {
+        darken(base, 12)
+    } else if response.hovered() {
+        lighten(base, 14)
+    } else {
+        base
     };
+    let text_color = if enabled {
+        Color32::from_rgb(12, 12, 18)
+    } else {
+        Color32::from_rgb(150, 148, 168)
+    };
+    ui.painter().rect_filled(rect, Rounding::same(8.0), fill);
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        FontId::new(12.0, semi()),
+        text_color,
+    );
+    ui.painter().galley(
+        egui::pos2(
+            rect.center().x - galley.size().x / 2.0,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        text_color,
+    );
+    response
+}
+
+/// Кнопка второго плана: только рамка.
+pub fn ghost_button(ui: &mut Ui, text: &str) -> Response {
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        FontId::new(11.5, FontFamily::Proportional),
+        TEXT,
+    );
+    let size = Vec2::new(galley.size().x + 24.0, 30.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let fill = if response.hovered() { SURFACE_2 } else { Color32::TRANSPARENT };
+    ui.painter().rect_filled(rect, Rounding::same(8.0), fill);
+    ui.painter()
+        .rect_stroke(rect, Rounding::same(8.0), Stroke::new(1.0, HAIRLINE));
+    ui.painter().galley(
+        egui::pos2(
+            rect.center().x - galley.size().x / 2.0,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        if response.hovered() { TEXT } else { DIM },
+    );
+    response
+}
+
+/// Тихая текстовая кнопка.
+pub fn mini_button(ui: &mut Ui, text: &str) -> Response {
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        FontId::new(10.5, FontFamily::Proportional),
+        DIM,
+    );
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(galley.size().x + 14.0, 20.0), Sense::click());
+    let fill = if response.hovered() { SURFACE_2 } else { Color32::TRANSPARENT };
+    ui.painter().rect_filled(rect, Rounding::same(5.0), fill);
+    let color = if response.hovered() { TEXT } else { DIM };
     let galley = ui.painter().layout_no_wrap(
         text.to_owned(),
         FontId::new(10.5, FontFamily::Proportional),
         color,
     );
-    let size = Vec2::new(galley.size().x + 14.0, 19.0);
-    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-    ui.painter().rect_filled(rect, Rounding::same(5.0), fill);
-    ui.painter()
-        .rect_stroke(rect, Rounding::same(5.0), Stroke::new(1.0, stroke));
-    ui.painter().galley(
-        egui::pos2(rect.left() + 7.0, rect.center().y - galley.size().y / 2.0),
-        galley,
-        color,
-    );
-}
-
-#[derive(Clone, Copy)]
-pub enum Tone {
-    Neutral,
-    Accent,
-    On,
-}
-
-#[derive(Clone, Copy)]
-pub enum Kind {
-    Primary,
-    Ghost,
-}
-
-pub fn button(ui: &mut Ui, text: &str, kind: Kind) -> Response {
-    let (fill, stroke, color) = match kind {
-        Kind::Primary => (
-            Color32::from_rgb(30, 28, 48),
-            ACCENT_HAIRLINE,
-            Color32::from_rgb(178, 172, 255),
-        ),
-        Kind::Ghost => (SURFACE_2, HAIRLINE, TEXT),
-    };
-    let galley = ui.painter().layout_no_wrap(
-        text.to_owned(),
-        FontId::new(12.0, FontFamily::Proportional),
-        color,
-    );
-    let size = Vec2::new(galley.size().x + 24.0, 28.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    let hovered = response.hovered();
-    let fill = if hovered {
-        lighten(fill, 6)
-    } else {
-        fill
-    };
-    ui.painter().rect_filled(rect, Rounding::same(7.0), fill);
-    ui.painter()
-        .rect_stroke(rect, Rounding::same(7.0), Stroke::new(1.0, stroke));
     ui.painter().galley(
         egui::pos2(
             rect.center().x - galley.size().x / 2.0,
@@ -259,9 +276,9 @@ pub fn button(ui: &mut Ui, text: &str, kind: Kind) -> Response {
     response
 }
 
-/// Переключатель 34×20 с плавным ходом.
+/// Переключатель 36×20.
 pub fn switch(ui: &mut Ui, value: &mut bool) -> bool {
-    let (rect, mut response) = ui.allocate_exact_size(Vec2::new(34.0, 20.0), Sense::click());
+    let (rect, mut response) = ui.allocate_exact_size(Vec2::new(36.0, 20.0), Sense::click());
     let mut changed = false;
     if response.clicked() {
         *value = !*value;
@@ -269,29 +286,24 @@ pub fn switch(ui: &mut Ui, value: &mut bool) -> bool {
         changed = true;
     }
     let t = ui.ctx().animate_bool_with_time(response.id, *value, 0.12);
-    let track = if response.hovered() {
-        mix(SURFACE_3, ACCENT, t)
-    } else {
-        mix(Color32::from_rgb(38, 41, 48), ACCENT, t)
-    };
+    let track = mix(Color32::from_rgb(42, 46, 53), ACCENT, t);
     ui.painter().rect_filled(rect, Rounding::same(10.0), track);
     if t < 0.5 {
-        ui.painter()
-            .rect_stroke(rect, Rounding::same(10.0), hair());
+        ui.painter().rect_stroke(rect, Rounding::same(10.0), hair());
     }
     let x = rect.left() + 10.0 + (rect.width() - 20.0) * t;
     ui.painter()
-        .circle_filled(egui::pos2(x, rect.center().y), 7.0, Color32::from_rgb(238, 239, 242));
+        .circle_filled(egui::pos2(x, rect.center().y), 7.0, Color32::from_rgb(240, 241, 244));
     changed
 }
 
-/// Ползунок 0…max с шагом 5 и тонкой дорожкой.
+/// Ползунок 0…max с шагом 5.
 pub fn slider(ui: &mut Ui, value: &mut u32, max: u32) -> bool {
     let width = ui.available_width();
     let (rect, mut response) =
-        ui.allocate_exact_size(Vec2::new(width, 24.0), Sense::click_and_drag());
-    let track_left = rect.left() + 6.0;
-    let track_right = rect.right() - 6.0;
+        ui.allocate_exact_size(Vec2::new(width, 26.0), Sense::click_and_drag());
+    let track_left = rect.left() + 7.0;
+    let track_right = rect.right() - 7.0;
     if response.dragged() || response.clicked() {
         if let Some(position) = ui.ctx().pointer_interact_pos() {
             let t = ((position.x - track_left) / (track_right - track_left)).clamp(0.0, 1.0);
@@ -307,37 +319,31 @@ pub fn slider(ui: &mut Ui, value: &mut u32, max: u32) -> bool {
     let active = response.hovered() || response.dragged();
 
     let track = egui::Rect::from_min_max(
-        egui::pos2(track_left, rect.center().y - 1.5),
-        egui::pos2(track_right, rect.center().y + 1.5),
+        egui::pos2(track_left, rect.center().y - 2.0),
+        egui::pos2(track_right, rect.center().y + 2.0),
     );
     ui.painter()
-        .rect_filled(track, Rounding::same(2.0), Color32::from_rgb(36, 39, 46));
-    // нейтральная засечка на 100 %
+        .rect_filled(track, Rounding::same(2.0), Color32::from_rgb(40, 44, 51));
+    // засечка нейтрали — 100 %
     let neutral = track_left + (track_right - track_left) * (100.0 / max as f32);
     ui.painter().rect_filled(
         egui::Rect::from_min_max(
-            egui::pos2(neutral - 0.5, rect.center().y - 4.5),
-            egui::pos2(neutral + 0.5, rect.center().y + 4.5),
+            egui::pos2(neutral - 0.5, rect.center().y - 5.0),
+            egui::pos2(neutral + 0.5, rect.center().y + 5.0),
         ),
         Rounding::same(0.0),
         FAINT,
     );
-    let filled = egui::Rect::from_min_max(track.min, egui::pos2(x, track.max.y));
     ui.painter().rect_filled(
-        filled,
+        egui::Rect::from_min_max(track.min, egui::pos2(x, track.max.y)),
         Rounding::same(2.0),
-        if active { ACCENT } else { Color32::from_rgb(96, 88, 190) },
+        if active { ACCENT } else { Color32::from_rgb(104, 96, 200) },
     );
-    ui.painter()
-        .circle_filled(egui::pos2(x, rect.center().y), 6.5, BG);
+    ui.painter().circle_filled(egui::pos2(x, rect.center().y), 7.0, BG);
     ui.painter().circle_filled(
         egui::pos2(x, rect.center().y),
-        5.0,
-        if active {
-            Color32::WHITE
-        } else {
-            Color32::from_rgb(212, 214, 220)
-        },
+        5.5,
+        if active { Color32::WHITE } else { Color32::from_rgb(216, 218, 224) },
     );
     response.changed()
 }
@@ -347,9 +353,9 @@ pub fn setting_row(ui: &mut Ui, title: &str, note: &str, value: &mut bool) -> bo
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
-            ui.add_space(2.0);
             ui.label(label(title));
-            ui.label(RichText::new(note).size(11.0).color(FAINT));
+            ui.add_space(1.0);
+            ui.label(RichText::new(note).size(10.5).color(FAINT));
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if switch(ui, value) {
@@ -360,49 +366,17 @@ pub fn setting_row(ui: &mut Ui, title: &str, note: &str, value: &mut bool) -> bo
     changed
 }
 
-/// Маленькая кнопка в шапке списка.
-pub fn mini_button(ui: &mut Ui, text: &str) -> Response {
-    let galley = ui.painter().layout_no_wrap(
-        text.to_owned(),
-        FontId::new(10.0, FontFamily::Proportional),
-        DIM,
-    );
-    let (rect, response) = ui.allocate_exact_size(
-        Vec2::new(galley.size().x + 16.0, 20.0),
-        Sense::click(),
-    );
-    let fill = if response.hovered() {
-        SURFACE_3
-    } else {
-        SURFACE_2
-    };
-    ui.painter().rect_filled(rect, Rounding::same(5.0), fill);
-    ui.painter()
-        .rect_stroke(rect, Rounding::same(5.0), hair());
-    ui.painter().galley(
-        egui::pos2(
-            rect.center().x - galley.size().x / 2.0,
-            rect.center().y - galley.size().y / 2.0,
-        ),
-        galley,
-        DIM,
-    );
-    response
-}
-
-/// Ключ-подсказка: `F8`.
+/// Клавиша-подсказка.
 pub fn kbd(ui: &mut Ui, text: &str) {
     let galley = ui.painter().layout_no_wrap(
         text.to_owned(),
-        FontId::new(10.5, FontFamily::Monospace),
+        FontId::new(10.0, FontFamily::Monospace),
         DIM,
     );
     let size = Vec2::new(galley.size().x + 12.0, 18.0);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-    ui.painter()
-        .rect_filled(rect, Rounding::same(4.0), SURFACE_2);
-    ui.painter()
-        .rect_stroke(rect, Rounding::same(4.0), hair());
+    ui.painter().rect_filled(rect, Rounding::same(4.0), SURFACE_2);
+    ui.painter().rect_stroke(rect, Rounding::same(4.0), hair());
     ui.painter().galley(
         egui::pos2(
             rect.center().x - galley.size().x / 2.0,
@@ -413,32 +387,75 @@ pub fn kbd(ui: &mut Ui, text: &str) {
     );
 }
 
-/// Значок игры: две буквы в квадрате.
-pub fn monogram(ui: &mut Ui, letters: &str, selected: bool, installed: bool) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::hover());
-    let fill = if selected {
-        Color32::from_rgb(34, 31, 56)
-    } else {
-        SURFACE_2
-    };
-    ui.painter().rect_filled(rect, Rounding::same(6.0), fill);
-    if selected {
-        ui.painter()
-            .rect_stroke(rect, Rounding::same(6.0), Stroke::new(1.0, ACCENT_HAIRLINE));
-    }
-    ui.painter().text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        letters,
-        FontId::new(9.5, semi()),
-        if selected {
-            Color32::from_rgb(186, 180, 255)
-        } else if installed {
-            TEXT
-        } else {
-            DIM
-        },
+/// Точка состояния с подписью.
+pub fn state(ui: &mut Ui, color: Color32, text: &str) {
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        FontId::new(11.0, FontFamily::Proportional),
+        color,
     );
+    let width = galley.size().x + 14.0;
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 16.0), Sense::hover());
+    ui.painter()
+        .circle_filled(egui::pos2(rect.left() + 3.0, rect.center().y), 2.5, color);
+    ui.painter().galley(
+        egui::pos2(rect.left() + 12.0, rect.center().y - galley.size().y / 2.0),
+        galley,
+        color,
+    );
+}
+
+/// Сегменты выбора: рамка одна на всех, выбранный — поверхность.
+pub fn segmented(ui: &mut Ui, items: &[(&str, bool)]) -> Option<usize> {
+    let mut picked = None;
+    let height = 26.0;
+    let widths: Vec<f32> = items
+        .iter()
+        .map(|(text, _)| {
+            ui.painter()
+                .layout_no_wrap(
+                    (*text).to_owned(),
+                    FontId::new(11.0, FontFamily::Proportional),
+                    DIM,
+                )
+                .size()
+                .x
+                + 20.0
+        })
+        .collect();
+    let total: f32 = widths.iter().sum::<f32>() + (items.len().saturating_sub(1)) as f32;
+    let (outer, _) = ui.allocate_exact_size(Vec2::new(total, height), Sense::hover());
+    ui.painter()
+        .rect_filled(outer, Rounding::same(8.0), SURFACE);
+    ui.painter()
+        .rect_stroke(outer, Rounding::same(8.0), Stroke::new(1.0, HAIRLINE_SOFT));
+    let mut x = outer.left();
+    for (index, (text, selected)) in items.iter().enumerate() {
+        let rect = egui::Rect::from_min_size(
+            egui::pos2(x, outer.top()),
+            Vec2::new(widths[index], height),
+        );
+        let response = ui.interact(rect, ui.id().with(("seg", index)), Sense::click());
+        if *selected || response.hovered() {
+            ui.painter().rect_filled(
+                rect.shrink(2.0),
+                Rounding::same(6.0),
+                if *selected { SURFACE_3 } else { SURFACE_2 },
+            );
+        }
+        ui.painter().text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            *text,
+            FontId::new(11.0, FontFamily::Proportional),
+            if *selected { TEXT } else { DIM },
+        );
+        if response.clicked() {
+            picked = Some(index);
+        }
+        x += widths[index] + 1.0;
+    }
+    picked
 }
 
 pub fn mix(from: Color32, to: Color32, t: f32) -> Color32 {
@@ -459,26 +476,34 @@ fn lighten(color: Color32, amount: u8) -> Color32 {
     )
 }
 
+fn darken(color: Color32, amount: u8) -> Color32 {
+    Color32::from_rgb(
+        color.r().saturating_sub(amount),
+        color.g().saturating_sub(amount),
+        color.b().saturating_sub(amount),
+    )
+}
+
 /// График кривой: по горизонтали — значение канала, по вертикали — после
-/// цветокора. Диагональ — «как есть».
+/// цветокора. Прямая — «как есть», подпись снизу — где начинается эффект.
 pub fn curve_plot(ui: &mut Ui, percent: u32, size: Vec2) {
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     ui.painter()
-        .rect_filled(rect, Rounding::same(6.0), Color32::from_rgb(12, 13, 16));
+        .rect_filled(rect, Rounding::same(8.0), Color32::from_rgb(13, 14, 17));
     ui.painter()
-        .rect_stroke(rect, Rounding::same(6.0), hair());
-    let inner = rect.shrink(7.0);
+        .rect_stroke(rect, Rounding::same(8.0), Stroke::new(1.0, HAIRLINE_SOFT));
+    let inner = rect.shrink(10.0);
     for step in 1..4 {
         let fraction = step as f32 / 4.0;
         let x = inner.left() + inner.width() * fraction;
         let y = inner.top() + inner.height() * fraction;
         ui.painter().line_segment(
             [egui::pos2(x, inner.top()), egui::pos2(x, inner.bottom())],
-            Stroke::new(1.0, Color32::from_rgb(22, 24, 29)),
+            Stroke::new(1.0, Color32::from_rgb(23, 25, 30)),
         );
         ui.painter().line_segment(
             [egui::pos2(inner.left(), y), egui::pos2(inner.right(), y)],
-            Stroke::new(1.0, Color32::from_rgb(22, 24, 29)),
+            Stroke::new(1.0, Color32::from_rgb(23, 25, 30)),
         );
     }
     ui.painter().line_segment(
@@ -486,9 +511,9 @@ pub fn curve_plot(ui: &mut Ui, percent: u32, size: Vec2) {
             egui::pos2(inner.left(), inner.bottom()),
             egui::pos2(inner.right(), inner.top()),
         ],
-        Stroke::new(1.0, Color32::from_rgb(58, 63, 74)),
+        Stroke::new(1.0, Color32::from_rgb(52, 56, 64)),
     );
-    let steps = 72;
+    let steps = 80;
     let mut previous: Option<egui::Pos2> = None;
     for step in 0..=steps {
         let value = step as f32 / steps as f32;
@@ -498,39 +523,53 @@ pub fn curve_plot(ui: &mut Ui, percent: u32, size: Vec2) {
             inner.bottom() - inner.height() * output,
         );
         if let Some(prev) = previous {
-            ui.painter()
-                .line_segment([prev, point], Stroke::new(1.6, ACCENT));
+            ui.painter().line_segment([prev, point], Stroke::new(1.8, ACCENT));
         }
         previous = Some(point);
     }
+    // Порог, ниже которого кривая совпадает с прямой.
+    let pivot_x = inner.left() + inner.width() * crate::engine::PIVOT;
+    ui.painter().line_segment(
+        [
+            egui::pos2(pivot_x, inner.top()),
+            egui::pos2(pivot_x, inner.bottom()),
+        ],
+        Stroke::new(1.0, Color32::from_rgb(38, 41, 48)),
+    );
+    ui.painter().text(
+        egui::pos2(inner.left(), rect.bottom() - 1.0),
+        Align2::LEFT_BOTTOM,
+        "тени не трогаем",
+        FontId::new(8.5, FontFamily::Proportional),
+        FAINT,
+    );
 }
 
-/// Образцы «как есть / как будет»: две полосы и подпись.
+/// Образцы «как есть / как будет»: полосы цвета и подписи.
 pub fn swatches(ui: &mut Ui, percent: u32, height: f32) {
     let samples = [
-        Color32::from_rgb(186, 86, 86),
-        Color32::from_rgb(196, 150, 70),
-        Color32::from_rgb(84, 164, 108),
-        Color32::from_rgb(78, 126, 190),
-        Color32::from_rgb(130, 98, 196),
-        Color32::from_rgb(190, 100, 160),
+        Color32::from_rgb(208, 74, 74),
+        Color32::from_rgb(216, 158, 62),
+        Color32::from_rgb(86, 176, 108),
+        Color32::from_rgb(74, 132, 214),
+        Color32::from_rgb(134, 96, 214),
+        Color32::from_rgb(206, 92, 168),
     ];
     let width = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
-    let caption = 12.0;
-    let row = ((height - caption - 5.0) / 2.0).max(8.0);
+    let caption = 13.0;
+    let row = ((height - caption - 6.0) / 2.0).max(8.0);
     let cell = (width - 5.0 * 4.0) / 6.0;
     for (index, sample) in samples.iter().enumerate() {
         let left = rect.left() + index as f32 * (cell + 4.0);
         let top = egui::Rect::from_min_size(egui::pos2(left, rect.top()), Vec2::new(cell, row));
         let bottom = egui::Rect::from_min_size(
-            egui::pos2(left, rect.top() + row + 3.0),
+            egui::pos2(left, rect.top() + row + 4.0),
             Vec2::new(cell, row),
         );
+        ui.painter().rect_filled(top, Rounding::same(4.0), *sample);
         ui.painter()
-            .rect_filled(top, Rounding::same(3.0), *sample);
-        ui.painter()
-            .rect_filled(bottom, Rounding::same(3.0), boost(*sample, percent));
+            .rect_filled(bottom, Rounding::same(4.0), boost(*sample, percent));
     }
     let baseline = rect.bottom() - caption / 2.0;
     ui.painter().text(
@@ -560,4 +599,46 @@ pub fn boost(color: Color32, percent: u32) -> Color32 {
         (scaled * 255.0).round().clamp(0.0, 255.0) as u8
     };
     Color32::from_rgb(channel(color.r()), channel(color.g()), channel(color.b()))
+}
+
+/// Строка факта: микроподпись, значение и пояснение.
+pub fn fact(ui: &mut Ui, width: f32, label_text: &str, value_text: &str, note: &str) {
+    ui.allocate_ui_with_layout(
+        Vec2::new(width, 58.0),
+        Layout::top_down(Align::Min),
+        |ui| {
+            ui.label(micro(label_text));
+            ui.add_space(3.0);
+            ui.label(value_text_style(value_text));
+            ui.add_space(1.0);
+            ui.label(RichText::new(note).size(10.0).color(FAINT));
+        },
+    );
+}
+
+fn value_text_style(text: &str) -> RichText {
+    RichText::new(text.to_owned())
+        .size(14.0)
+        .family(semi())
+        .color(TEXT)
+}
+
+/// Тонкая вертикальная черта между колонками.
+pub fn vline(ui: &mut Ui, height: f32) {
+    ui.add_space(14.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(1.0, height), Sense::hover());
+    ui.painter()
+        .vline(rect.center().x, rect.y_range(), Stroke::new(1.0, HAIRLINE_SOFT));
+    ui.add_space(14.0);
+}
+
+/// Пустая заглушка фиксированной ширины, чтобы egui не прыгал.
+pub fn spacer(ui: &mut Ui, width: f32, height: f32) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    ui.painter().rect_filled(rect, Rounding::same(0.0), Color32::TRANSPARENT);
+}
+
+/// Обёртка панели без рамок.
+pub fn panel_frame(fill: Color32) -> Frame {
+    Frame::none().fill(fill)
 }

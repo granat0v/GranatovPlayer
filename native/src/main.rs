@@ -53,11 +53,12 @@ fn main() -> eframe::Result<()> {
         }
     }
     if let Some(path) = arg_value(&args, "--render-toast") {
-        let result = dump::render_with(344, 62, &path, |ctx| {
+        let size = toast::TOAST_SIZE;
+        let result = dump::render_with(size.x as u32, size.y as u32, &path, |ctx| {
             egui::CentralPanel::default()
                 .frame(egui::Frame::none())
                 .show(ctx, |ui| {
-                    toast::paint(ui, "Растяг включён", "1280×960 · растянутый вывод", 1.0);
+                    toast::paint(ui, "Растяг включён", "1440×1080 · растянуто на панель", 1.0);
                 });
         });
         match result {
@@ -96,6 +97,26 @@ fn main() -> eframe::Result<()> {
     result
 }
 
+/// Затемнение экрана на время смены режима: без него картинка прыгает.
+pub struct Fade {
+    /// true — гаснем, false — возвращаем картинку.
+    pub out: bool,
+    pub started: Instant,
+    /// Смену режима делаем ровно в тот кадр, когда экран уже чёрный.
+    pub pending: bool,
+}
+
+impl Fade {
+    pub fn alpha(&self) -> f32 {
+        let elapsed = self.started.elapsed().as_secs_f32();
+        if self.out {
+            (elapsed / 0.11).clamp(0.0, 1.0)
+        } else {
+            (1.0 - elapsed / 0.30).clamp(0.0, 1.0)
+        }
+    }
+}
+
 struct App {
     store: store::Store,
     engine: engine::Engine,
@@ -114,6 +135,11 @@ struct App {
     scan_rx: Option<Receiver<Vec<discover::Found>>>,
     toast: Option<(Instant, String, String)>,
     toast_ok: bool,
+    /// Затемнение на время смены режима: картинка не прыгает.
+    pub fade: Option<Fade>,
+    /// Показ цветокора на рабочем столе для проверки «видно или нет».
+    color_test: Option<Instant>,
+    last_gamma_check: Instant,
 }
 
 impl App {
@@ -161,6 +187,9 @@ impl App {
             scan_rx: None,
             toast: None,
             toast_ok: true,
+            fade: None,
+            color_test: None,
+            last_gamma_check: Instant::now(),
         }
     }
 
@@ -182,12 +211,14 @@ impl App {
         }];
         self.engine.modes = vec![(1024, 768), (1280, 960), (1440, 1080), (1920, 1080)];
         self.engine.applied = Some(engine::Applied {
-            method: "режим 4:3 + растянутый вывод".to_string(),
+            method: "4:3 на панель, растянуто GPU".to_string(),
             from: "1920×1080".to_string(),
             to: "1280×960".to_string(),
             device,
             monitor: "DISPLAY1".to_string(),
             saturation: 140,
+            scaling: "растянуто на панель".to_string(),
+            stretched: true,
         });
         self.engine.gamma = 140;
         let index = self.store.settings.active_index();
@@ -204,6 +235,8 @@ impl App {
 
     fn draw(&mut self, ctx: &egui::Context) {
         if !self.headless {
+            self.pump_fade();
+            self.keep_gamma();
             self.pump_events();
             self.pump_tray(ctx);
             if ctx.input(|input| input.viewport().close_requested()) && !self.quitting {
@@ -264,6 +297,83 @@ impl App {
         list
     }
 
+    /// Переключение по бинду, из трея или кнопкой: сначала гасим экран,
+    /// затем меняем режим, потом плавно возвращаем картинку.
+    pub fn request_toggle(&mut self) {
+        if self.headless || !self.store.settings.fade || self.fade.is_some() {
+            self.toggle();
+        } else {
+            self.fade = Some(Fade {
+                out: true,
+                started: Instant::now(),
+                pending: true,
+            });
+        }
+    }
+
+    fn pump_fade(&mut self) {
+        let (out, elapsed, pending) = match &self.fade {
+            Some(fade) => (
+                fade.out,
+                fade.started.elapsed().as_secs_f32(),
+                fade.pending,
+            ),
+            None => return,
+        };
+        // Сторож: если что-то пошло не так, затемнение снимаем через две секунды.
+        if elapsed > 2.0 || (!out && elapsed >= 0.30) {
+            self.fade = None;
+            return;
+        }
+        if out && elapsed >= 0.11 {
+            if let Some(fade) = self.fade.as_mut() {
+                fade.out = false;
+                fade.started = Instant::now();
+                fade.pending = false;
+            }
+            if pending {
+                self.toggle();
+            }
+        }
+    }
+
+    /// Пока игра в полноэкранном режиме, она может переписать гамму своей.
+    /// Раз в секунду сверяем таблицу и возвращаем нашу.
+    fn keep_gamma(&mut self) {
+        if self.engine.gamma == 100 || self.color_test.is_some() {
+            return;
+        }
+        if self.last_gamma_check.elapsed() < Duration::from_millis(900) {
+            return;
+        }
+        self.last_gamma_check = Instant::now();
+        if self.engine.ensure_gamma() {
+            self.status = format!(
+                "Игра сбросила гамму — вернул цветокор ({} раз)",
+                self.engine.gamma_repairs
+            );
+        }
+    }
+
+    /// Проверка цветокора прямо на рабочем столе: 5 секунд и снимаем.
+    pub fn start_color_test(&mut self) {
+        let saturation = self
+            .store
+            .settings
+            .active()
+            .map(|game| game.saturation)
+            .unwrap_or(100);
+        if saturation == 100 {
+            self.status = "Насыщенность 100 % — менять нечего".to_string();
+            self.say("Цветокор 100 %", "Двиньте ползунок вправо", false);
+            return;
+        }
+        self.engine.set_gamma(saturation);
+        self.color_test = Some(Instant::now());
+        self.status = format!("Проверка цветокора: {saturation} % на 5 секунд");
+        self.say("Цветокор на экране", &format!("{saturation} % · 5 секунд"), true);
+    }
+
     fn toggle(&mut self) {
         if self.stretched() {
             self.engine.release();
@@ -293,6 +403,10 @@ impl App {
             }
         }
         self.store.save();
+    }
+
+    pub fn fade_visible(&self) -> bool {
+        self.fade.is_some()
     }
 
     fn say(&mut self, title: &str, note: &str, ok: bool) {
@@ -379,7 +493,7 @@ impl App {
             }
         }
         if pressed {
-            self.toggle();
+            self.request_toggle();
         }
         if let Some(found) = scanned {
             self.merge_found(found);
@@ -462,7 +576,7 @@ impl App {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                 }
-                tray::TrayEvent::Toggle => self.toggle(),
+                tray::TrayEvent::Toggle => self.request_toggle(),
                 tray::TrayEvent::Quit => {
                     self.quitting = true;
                     self.engine.release();
@@ -476,7 +590,29 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.draw(ctx);
-        ctx.request_repaint_after(Duration::from_millis(160));
+        if let Some(started) = self.color_test {
+            if started.elapsed() > Duration::from_secs(5) {
+                self.color_test = None;
+                if self.foreground_game().is_none() {
+                    self.engine.reset_gamma();
+                }
+            }
+        }
+        let wait = if self.fade.is_some() || self.toast.is_some() || self.color_test.is_some() {
+            Duration::from_millis(16)
+        } else {
+            Duration::from_millis(160)
+        };
+        ctx.request_repaint_after(wait);
+    }
+
+    /// Прозрачный клир нужен плашке и затемнению: иначе под ними чёрный прямоугольник.
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        if self.toast.is_some() || self.fade.is_some() || self.headless {
+            [0.0, 0.0, 0.0, 0.0]
+        } else {
+            [9.0 / 255.0, 10.0 / 255.0, 12.0 / 255.0, 1.0]
+        }
     }
 }
 
@@ -672,27 +808,38 @@ fn run_selftest() -> i32 {
     if !changed {
         ok = false;
     }
-    // Проверяем, что кривая не выходит за пределы: белое остаётся белым.
-    let mut monotone = true;
-    let mut previous = 0.0;
-    for step in 0..=100 {
-        let value = engine::curve(step as f32 / 100.0, 200);
-        if value + 1e-6 < previous || value > 1.0 || value < 0.0 {
-            monotone = false;
+    // Кривая цветокора: монотонная, точная в нуле и в белом, тени не трогает.
+    let mut curve_ok = true;
+    let mut detail = String::new();
+    for percent in [0u32, 140, 200] {
+        let mut previous = 0.0;
+        for step in 0..=2000 {
+            let value = engine::curve(step as f32 / 2000.0, percent);
+            if value + 1e-6 < previous || value > 1.0 || value < 0.0 {
+                curve_ok = false;
+            }
+            previous = value;
         }
-        previous = value;
+        if engine::curve(0.0, percent) != 0.0 || (engine::curve(1.0, percent) - 1.0).abs() > 1e-6 {
+            curve_ok = false;
+        }
+        if (engine::curve(0.2, percent) - 0.2).abs() > 1e-6 {
+            curve_ok = false;
+        }
+        detail.push_str(&format!("{percent}% "));
     }
     lines.push(format!(
-        "кривая 200 %: {}",
-        if monotone {
-            "монотонная, без выхода за белое"
+        "кривая {detail}: {}",
+        if curve_ok {
+            "монотонная, тени на месте, белое = 1.0"
         } else {
-            "немонотонная"
+            "сломана"
         }
     ));
-    if !monotone {
+    if !curve_ok {
         ok = false;
     }
+    lines.push(format!("масштаб панели: {}", sys::display_config_summary(&monitor.device)));
 
     engine.reset_gamma();
     let restored = sys::read_gamma(&monitor.device);
@@ -776,6 +923,12 @@ fn run_check() -> i32 {
             lines.push(format!("гамма: чтение не удалось ({device})"));
         }
     }
+
+    lines.push(format!("displayconfig: {}", sys::display_config_sizes()));
+    lines.push(format!(
+        "масштаб панели: {}",
+        sys::display_config_summary(&device)
+    ));
 
     lines.push(format!(
         "активное окно: {}",

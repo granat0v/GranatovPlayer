@@ -46,6 +46,9 @@ pub struct Settings {
     pub auto_on_focus: bool,
     pub restore_on_leave: bool,
     pub overlay: bool,
+    /// Затемнение экрана на время смены режима: без него картинка прыгает.
+    #[serde(default = "default_true")]
+    pub fade: bool,
     pub active_game: String,
     pub games: Vec<Game>,
 }
@@ -78,6 +81,7 @@ impl Settings {
             auto_on_focus: false,
             restore_on_leave: true,
             overlay: false,
+            fade: true,
             active_game: "cs2".to_string(),
             games,
         }
@@ -209,6 +213,10 @@ pub fn letters_of(name: &str) -> String {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
 pub fn data_dir() -> PathBuf {
     let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
     PathBuf::from(base).join("grtvSprain")
@@ -271,6 +279,9 @@ pub struct RestoreState {
     pub height: u32,
     pub refresh: u32,
     pub saturation: u32,
+    /// Масштаб драйвера «до растяга»: его тоже надо вернуть.
+    #[serde(default)]
+    pub scaling: Option<i32>,
 }
 
 fn restore_path() -> PathBuf {

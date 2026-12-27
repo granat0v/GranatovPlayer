@@ -12,6 +12,10 @@ pub struct Applied {
     pub device: String,
     pub monitor: String,
     pub saturation: u32,
+    /// Как драйвер масштабирует картинку после смены режима.
+    pub scaling: String,
+    /// Масштаб действительно растянутый, а не «с полосами».
+    pub stretched: bool,
 }
 
 pub struct Engine {
@@ -21,7 +25,10 @@ pub struct Engine {
     pub applied: Option<Applied>,
     pub gamma: u32,
     pub error: Option<String>,
+    /// Сколько раз игра сбрасывала гамму и мы возвращали её обратно.
+    pub gamma_repairs: u32,
     ramps: HashMap<String, Vec<u16>>,
+    target: Option<(String, Vec<u16>)>,
 }
 
 impl Engine {
@@ -32,7 +39,9 @@ impl Engine {
             applied: None,
             gamma: 100,
             error: None,
+            gamma_repairs: 0,
             ramps: HashMap::new(),
+            target: None,
         };
         engine.recover();
         engine.refresh();
@@ -109,7 +118,11 @@ impl Engine {
         best
     }
 
-    /// Включить растяг: 4:3 + растянутый вывод панели + цветокор игры.
+    /// Включить растяг: картинка 4:3 растянута на все пиксели панели.
+    ///
+    /// Сначала пробуем DisplayConfig — там масштаб задаётся явно (STRETCHED),
+    /// и полос по бокам не будет даже если в панели драйвера стоит «аспект».
+    /// Если драйвер не дал, падаем на смену режима с DMDFO_STRETCH.
     pub fn apply(&mut self, base: (u32, u32), saturation: u32) -> Result<Applied, String> {
         let monitor = match self.primary() {
             Some(monitor) => monitor.clone(),
@@ -120,15 +133,17 @@ impl Engine {
             self.error = None;
             return Ok(self.applied.clone().unwrap());
         }
+        let original_scaling = sys::display_scaling(&monitor.device);
         store::write_restore(&RestoreState {
             device: monitor.device.clone(),
             width: monitor.native_width.max(monitor.width),
             height: monitor.native_height.max(monitor.height),
             refresh: monitor.refresh,
             saturation,
+            scaling: original_scaling.map(|scaling| scaling as i32),
         });
 
-        // Драйвер может не принять расчётный режим — пробуем 4:3 из его списка, от большего к меньшему.
+        // Драйвер может не принять расчётный режим — пробуем 4:3 из его списка.
         let mut attempts = vec![base];
         let mut spares: Vec<(u32, u32)> = self
             .modes
@@ -141,41 +156,67 @@ impl Engine {
         attempts.extend(spares);
 
         let mut chosen = base;
-        let mut method = "режим 4:3 + растянутый вывод";
+        let mut method = String::new();
         let mut last_error = String::new();
-        let mut applied = false;
+        let device = monitor.device.clone();
+        let panel = (monitor.native_width.max(monitor.width), monitor.native_height.max(monitor.height));
         'outer: for attempt in attempts {
+            // 1. Картинка 4:3 на нативной панели — растяжение делает GPU.
+            if attempt.0 < panel.0 || attempt.1 < panel.1 {
+                match sys::set_stretch(&device, attempt.0, attempt.1, sys::DISPLAYCONFIG_SCALING_STRETCHED) {
+                    Ok(()) => {
+                        if reached(&device, attempt) {
+                            chosen = attempt;
+                            method = "4:3 на панель, растянуто GPU".to_string();
+                            break 'outer;
+                        }
+                        last_error = format!("{}×{}: режим не подтвердился", attempt.0, attempt.1);
+                    }
+                    Err(err) => last_error = err,
+                }
+            }
+            // 2. Классическая смена режима с растянутым выводом.
             for (fixed, label) in [
                 (DMDFO_STRETCH, "режим 4:3 + растянутый вывод"),
-                (DMDFO_DEFAULT, "режим 4:3, растяжение на драйвере"),
+                (DMDFO_DEFAULT, "режим 4:3, масштаб драйвера"),
             ] {
-                match sys::set_mode(&monitor.device, attempt.0, attempt.1, monitor.refresh, fixed) {
+                match sys::set_mode(&device, attempt.0, attempt.1, monitor.refresh, fixed) {
                     Ok(()) => {
-                        chosen = attempt;
-                        method = label;
-                        applied = true;
-                        break 'outer;
+                        if reached(&device, attempt) {
+                            chosen = attempt;
+                            method = label.to_string();
+                            break 'outer;
+                        }
+                        last_error = format!("{}×{}: режим не подтвердился", attempt.0, attempt.1);
                     }
                     Err(err) => last_error = err,
                 }
             }
         }
-        if !applied {
+        if method.is_empty() {
             store::clear_restore();
-            return Err(last_error);
+            return Err(if last_error.is_empty() {
+                "драйвер не принял ни один режим 4:3".to_string()
+            } else {
+                last_error
+            });
         }
         self.refresh();
+        let scaling = sys::display_scaling(&device).unwrap_or(sys::DISPLAYCONFIG_SCALING_IDENTITY);
+        let stretched = scaling == sys::DISPLAYCONFIG_SCALING_STRETCHED;
         let applied = Applied {
-            method: method.to_string(),
+            method,
             from,
             to: format!("{}×{}", chosen.0, chosen.1),
-            device: monitor.device,
+            device,
             monitor: if monitor.name.is_empty() {
-                "Дисклей".to_string()
+                "дисплей".to_string()
             } else {
                 monitor.name
             },
             saturation,
+            scaling: sys::scaling_name(scaling).to_string(),
+            stretched,
         };
         self.applied = Some(applied.clone());
         self.error = None;
@@ -186,7 +227,10 @@ impl Engine {
     pub fn release(&mut self) {
         self.reset_gamma();
         if let Some(state) = store::read_restore() {
-            let _ = sys::set_mode(&state.device, state.width, state.height, state.refresh, DMDFO_DEFAULT);
+            let scaling = state.scaling.map(|scaling| scaling as u32);
+            if sys::restore_config(&state.device, state.width, state.height, scaling).is_err() {
+                let _ = sys::set_mode(&state.device, state.width, state.height, state.refresh, DMDFO_DEFAULT);
+            }
         } else if let Some(monitor) = self.primary().cloned() {
             let _ = sys::set_mode(
                 &monitor.device,
@@ -234,12 +278,33 @@ impl Engine {
         if sys::write_gamma(&device, &ramp) {
             self.gamma = percent;
             self.error = None;
+            self.target = Some((device, ramp));
         } else {
             self.error = Some("драйвер не принял гамма-таблицу".to_string());
         }
     }
 
+    /// Игра при старте в полноэкранном режиме часто пишет свою гамму поверх
+    /// нашей. Держим таблицу под контролем: сравниваем и возвращаем свою.
+    pub fn ensure_gamma(&mut self) -> bool {
+        let (device, ramp) = match &self.target {
+            Some((device, ramp)) => (device.clone(), ramp.clone()),
+            None => return false,
+        };
+        let current = sys::read_gamma(&device);
+        if current.as_deref() == Some(ramp.as_slice()) {
+            return false;
+        }
+        if sys::write_gamma(&device, &ramp) {
+            self.gamma_repairs += 1;
+            true
+        } else {
+            false
+        }
+    }
+
     pub fn reset_gamma(&mut self) {
+        self.target = None;
         if self.ramps.is_empty() {
             self.gamma = 100;
             return;
@@ -290,21 +355,42 @@ fn linear_ramp() -> Vec<u16> {
 
 /// Кривая насыщенности канала.
 ///
-/// `f(v) = v + k·v⁴·(1−v)²`, где `k = 5.5·t`, `t = (percent−100)/100`.
-/// Усиление растёт от теней к светлым тонам (при v=0.2 прибавка ~0.03 %),
-/// в нуле и в белом кривая точная: f(0)=0, f(1)=1. Производная положительна
-/// при любом k ≤ 9, поэтому в белом нет излома и выжигания: раньше
-/// `v + k·v⁵·(1−v)` заходила за 1.0 и самые яркие пиксели упирались в белый.
+/// Ниже `PIVOT` кривая совпадает с прямой — тени и чёрное не трогаются вовсе.
+/// Выше пивота канал уходит вверх по монотонному кубическому Эрмиту: наклон
+/// в начале `m0 = 1 + 1.55·t`, в конце `m1 = 1 − 0.30·t`. Чем сильнее настройка,
+/// тем круче середина и тем аккуратнее сжатие у белого: `f(0)=0`, `f(1)=1`,
+/// производная нигде не отрицательна, поэтому нет ни излома, ни выжженного
+/// белого — только чистый прирост насыщенности.
+///
+/// Абсолютные величины при 200 %: `0.5 → 0.62`, `0.7 → 0.82`, `0.9 → 0.94`,
+/// насыщенный красный `200,60,60 → 232,60,60`.
+pub const PIVOT: f32 = 0.35;
+
 pub fn curve(value: f32, percent: u32) -> f32 {
-    let t = (percent as f32 - 100.0) / 100.0;
     let v = value.clamp(0.0, 1.0);
-    if t >= 0.0 {
-        let boost = 5.5 * t * v.powi(4) * (1.0 - v).powi(2);
-        (v + boost).clamp(0.0, 1.0)
-    } else {
-        let soft = v * v * (3.0 - 2.0 * v);
-        (v + t * (soft - v)).clamp(0.0, 1.0)
+    let t = (percent.clamp(0, 200) as f32 - 100.0) / 100.0;
+    if t.abs() < 0.001 || v <= PIVOT {
+        return v;
     }
+    let m0 = (1.0 + 1.55 * t).max(0.03);
+    let m1 = (1.0 - 0.30 * t).max(0.03);
+    let height = 1.0 - PIVOT;
+    let u = (v - PIVOT) / height;
+    let (u2, u3) = (u * u, u * u * u);
+    let h10 = u3 - 2.0 * u2 + u;
+    let h01 = -2.0 * u3 + 3.0 * u2;
+    let h11 = u3 - u2;
+    let result = PIVOT + height * (h10 * m0 + h01 + h11 * m1);
+    result.clamp(0.0, 1.0)
+}
+
+/// Проверка, что режим действительно применился: спрашиваем Windows.
+fn reached(device: &str, mode: (u32, u32)) -> bool {
+    sys::monitors()
+        .into_iter()
+        .find(|monitor| monitor.device.eq_ignore_ascii_case(device))
+        .map(|monitor| (monitor.width, monitor.height) == mode)
+        .unwrap_or(false)
 }
 
 fn build_ramp(original: &[u16], percent: u32) -> Vec<u16> {

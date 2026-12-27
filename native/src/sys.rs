@@ -499,3 +499,334 @@ pub fn parse_key(name: &str) -> Option<u32> {
     }
     None
 }
+
+// ── растяжение через DisplayConfig ─────────────────────────────────────────
+//
+// `ChangeDisplaySettingsEx` задаёт режим, но как панель масштабирует картинку,
+// решает драйвер («полный экран / сохранять пропорции / по центру» в панели
+// NVIDIA, AMD или Intel). Поэтому 4:3 растягиваем напрямую: источник — картинка
+// 4:3, цель — нативные пиксели панели, масштаб STRETCHED. Тогда ни чёрных
+// полос, ни лишних смен режима.
+
+pub const DISPLAYCONFIG_SCALING_IDENTITY: u32 = 1;
+pub const DISPLAYCONFIG_SCALING_STRETCHED: u32 = 3;
+pub const DISPLAYCONFIG_SCALING_ASPECT: u32 = 4;
+
+const QDC_ALL_PATHS: u32 = 0x1;
+const QDC_ONLY_ACTIVE_PATHS: u32 = 0x2;
+const SDC_TOPOLOGY_SUPPLIED: u32 = 0x10;
+const SDC_USE_SUPPLIED_DISPLAY_CONFIG: u32 = 0x20;
+const SDC_APPLY: u32 = 0x80;
+const SDC_ALLOW_CHANGES: u32 = 0x400;
+const SDC_FORCE_MODE_ENUMERATION: u32 = 0x1000;
+const DEVICE_INFO_GET_SOURCE_NAME: u32 = 1;
+const MODE_INFO_SOURCE: u32 = 1;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Luid {
+    pub low: u32,
+    pub high: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Rational {
+    pub numerator: u32,
+    pub denominator: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct PathSource {
+    pub adapter: Luid,
+    pub id: u32,
+    pub mode_index: u32,
+    pub status_flags: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct PathTarget {
+    pub adapter: Luid,
+    pub id: u32,
+    pub mode_index: u32,
+    pub output_technology: u32,
+    pub rotation: u32,
+    pub scaling: u32,
+    pub refresh: Rational,
+    pub scan_line_ordering: u32,
+    pub available: i32,
+    pub status_flags: u32,
+}
+
+/// Один путь «источник → выход». 72 байта, как в Win32.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct DisplayPath {
+    pub source: PathSource,
+    pub target: PathTarget,
+    pub flags: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct ScreenPoint {
+    pub x: i32,
+    pub y: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct SourceMode {
+    pub width: u32,
+    pub height: u32,
+    pub pixel_format: u32,
+    pub position: ScreenPoint,
+}
+
+/// Объединение режимов занимает 48 байт — держим его как сырые слова,
+/// чтобы не спорить с раскладкой вложенных структур.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct ModeInfo {
+    pub info_type: u32,
+    pub id: u32,
+    pub adapter: Luid,
+    pub data: [u64; 6],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct DeviceInfoHeader {
+    kind: u32,
+    size: u32,
+    adapter: Luid,
+    id: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct SourceDeviceName {
+    header: DeviceInfoHeader,
+    name: [u16; 32],
+}
+
+impl Default for SourceDeviceName {
+    fn default() -> Self {
+        SourceDeviceName {
+            header: DeviceInfoHeader::default(),
+            name: [0; 32],
+        }
+    }
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn GetDisplayConfigBufferSizes(flags: u32, paths: *mut u32, modes: *mut u32) -> i32;
+    fn QueryDisplayConfig(
+        flags: u32,
+        paths: *mut u32,
+        path_array: *mut DisplayPath,
+        modes: *mut u32,
+        mode_array: *mut ModeInfo,
+        current: *mut u32,
+    ) -> i32;
+    fn SetDisplayConfig(
+        paths: u32,
+        path_array: *const DisplayPath,
+        modes: u32,
+        mode_array: *const ModeInfo,
+        flags: u32,
+    ) -> i32;
+    fn DisplayConfigGetDeviceInfo(header: *mut DeviceInfoHeader) -> i32;
+    fn GetSystemMetrics(index: i32) -> i32;
+}
+
+/// Размер рабочего стола в пикселях: нужен для плашки и затемнения.
+pub fn screen_size() -> (u32, u32) {
+    let width = unsafe { GetSystemMetrics(0) }.max(0) as u32;
+    let height = unsafe { GetSystemMetrics(1) }.max(0) as u32;
+    (width, height)
+}
+
+fn read_source_mode(mode: &ModeInfo) -> SourceMode {
+    unsafe { ptr::read(&mode.data as *const [u64; 6] as *const SourceMode) }
+}
+
+fn write_source_mode(mode: &mut ModeInfo, source: SourceMode) {
+    unsafe {
+        ptr::write(
+            &mut mode.data as *mut [u64; 6] as *mut SourceMode,
+            source,
+        );
+    }
+}
+
+fn path_device_name(source: &PathSource) -> String {
+    let mut info = SourceDeviceName::default();
+    info.header.kind = DEVICE_INFO_GET_SOURCE_NAME;
+    info.header.size = mem::size_of::<SourceDeviceName>() as u32;
+    info.header.adapter = source.adapter;
+    info.header.id = source.id;
+    let code = unsafe { DisplayConfigGetDeviceInfo(&mut info.header) };
+    if code != 0 {
+        return String::new();
+    }
+    from_wide(&info.name)
+}
+
+/// Полная конфигурация дисплеев: пути и режимы, как их видит Windows.
+fn query_config() -> Option<(Vec<DisplayPath>, Vec<ModeInfo>)> {
+    let flags = QDC_ALL_PATHS | QDC_ONLY_ACTIVE_PATHS;
+    let (mut path_count, mut mode_count) = (0u32, 0u32);
+    let code = unsafe { GetDisplayConfigBufferSizes(flags, &mut path_count, &mut mode_count) };
+    if code != 0 || path_count == 0 {
+        return None;
+    }
+    let mut paths = vec![DisplayPath::default(); path_count as usize];
+    let mut modes = vec![ModeInfo::default(); mode_count.max(1) as usize];
+    let mut current = 0u32;
+    let code = unsafe {
+        QueryDisplayConfig(
+            flags,
+            &mut path_count,
+            paths.as_mut_ptr(),
+            &mut mode_count,
+            modes.as_mut_ptr(),
+            &mut current,
+        )
+    };
+    if code != 0 {
+        return None;
+    }
+    paths.truncate(path_count as usize);
+    modes.truncate(mode_count as usize);
+    Some((paths, modes))
+}
+
+/// Как сейчас масштабирует драйвер: STRETCHED, ASPECT, IDENTITY…
+pub fn display_scaling(device: &str) -> Option<u32> {
+    let (paths, _) = query_config()?;
+    paths
+        .iter()
+        .find(|path| path_device_name(&path.source).eq_ignore_ascii_case(device))
+        .map(|path| path.target.scaling)
+        .filter(|scaling| *scaling != 0)
+}
+
+pub fn scaling_name(scaling: u32) -> &'static str {
+    match scaling {
+        DISPLAYCONFIG_SCALING_IDENTITY => "пиксель в пиксель",
+        DISPLAYCONFIG_SCALING_STRETCHED => "растянуто на панель",
+        DISPLAYCONFIG_SCALING_ASPECT => "с полосами",
+        5 => "своё",
+        _ => "не задано",
+    }
+}
+
+/// Картинка 4:3 на весь экран: источник `width×height`, панель — свои пиксели.
+///
+/// Именно это и есть «растянутый вывод»: чёрных полос не будет, потому что
+/// масштаб задаём явно, а не оставляем драйверу.
+pub fn set_stretch(device: &str, width: u32, height: u32, scaling: u32) -> Result<(), String> {
+    let (mut paths, mut modes) = query_config().ok_or_else(|| "DisplayConfig недоступен".to_string())?;
+    let index = paths
+        .iter()
+        .position(|path| path_device_name(&path.source).eq_ignore_ascii_case(device))
+        .ok_or_else(|| format!("{device}: путь к дисплею не найден"))?;
+    let mode_index = paths[index].source.mode_index as usize;
+    if mode_index >= modes.len() || modes[mode_index].info_type != MODE_INFO_SOURCE {
+        return Err("DisplayConfig: у пути нет режима источника".to_string());
+    }
+    let current = read_source_mode(&modes[mode_index]);
+    write_source_mode(
+        &mut modes[mode_index],
+        SourceMode {
+            width,
+            height,
+            pixel_format: current.pixel_format,
+            position: ScreenPoint { x: 0, y: 0 },
+        },
+    );
+    paths[index].target.scaling = scaling;
+    paths[index].source.status_flags = 0;
+
+    // Без SDC_SAVE_TO_DATABASE: конфигурация живёт до перезагрузки и не
+    // остаётся в системе, если приложение упало.
+    let mut flags = SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES;
+    let mut code = unsafe {
+        SetDisplayConfig(
+            paths.len() as u32,
+            paths.as_ptr(),
+            modes.len() as u32,
+            modes.as_ptr(),
+            flags,
+        )
+    };
+    if code != 0 {
+        // Некоторые драйверы требуют пересчитать список режимов.
+        flags |= SDC_FORCE_MODE_ENUMERATION;
+        code = unsafe {
+            SetDisplayConfig(
+                paths.len() as u32,
+                paths.as_ptr(),
+                modes.len() as u32,
+                modes.as_ptr(),
+                flags,
+            )
+        };
+    }
+    if code == 0 {
+        Ok(())
+    } else {
+        Err(format!("SetDisplayConfig {width}×{height}: код {code}"))
+    }
+}
+
+/// Вернуть нативное разрешение и прежний масштаб драйвера.
+pub fn restore_config(device: &str, width: u32, height: u32, scaling: Option<u32>) -> Result<(), String> {
+    set_stretch(
+        device,
+        width,
+        height,
+        scaling.unwrap_or(DISPLAYCONFIG_SCALING_ASPECT),
+    )
+}
+
+/// Проверка раскладки структур — печатается в `--check`, чтобы ловить ABI.
+pub fn display_config_sizes() -> String {
+    format!(
+        "path={} mode={} source={} target={} luid={}",
+        mem::size_of::<DisplayPath>(),
+        mem::size_of::<ModeInfo>(),
+        mem::size_of::<SourceMode>(),
+        mem::size_of::<PathTarget>(),
+        mem::size_of::<Luid>()
+    )
+}
+
+pub fn display_config_summary(device: &str) -> String {
+    match query_config() {
+        Some((paths, _)) => {
+            let found = paths
+                .iter()
+                .find(|path| path_device_name(&path.source).eq_ignore_ascii_case(device));
+            match found {
+                Some(path) => format!(
+                    "путей {}, масштаб: {}",
+                    paths.len(),
+                    scaling_name(path.target.scaling)
+                ),
+                None => format!("путей {}, наш дисплей не найден", paths.len()),
+            }
+        }
+        None => "DisplayConfig не ответил".to_string(),
+    }
+}
+
+/// Топология без изменений: пересобрать пути, если драйвер сбил масштаб.
+pub fn apply_topology() -> bool {
+    let flags = SDC_APPLY | SDC_TOPOLOGY_SUPPLIED | SDC_ALLOW_CHANGES;
+    unsafe { SetDisplayConfig(0, ptr::null(), 0, ptr::null(), flags) == 0 }
+}
