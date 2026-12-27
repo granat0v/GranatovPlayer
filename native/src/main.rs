@@ -24,6 +24,9 @@ const ACCENT: Color32 = Color32::from_rgb(122, 92, 255);
 const ACCENT_2: Color32 = Color32::from_rgb(58, 160, 255);
 const OK: Color32 = Color32::from_rgb(55, 214, 122);
 const PILL_ON: Color32 = Color32::from_rgb(24, 54, 40);
+const HOTKEYS: [&str; 12] = [
+    "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+];
 
 fn main() -> eframe::Result<()> {
     std::panic::set_hook(Box::new(|info| {
@@ -106,7 +109,7 @@ fn window_size(args: &[String]) -> [f32; 2] {
             }
         }
     }
-    [1120.0, 730.0]
+    [1120.0, 780.0]
 }
 
 fn native_options(size: [f32; 2], renderer: eframe::Renderer) -> eframe::NativeOptions {
@@ -228,6 +231,8 @@ struct App {
     status: String,
     error: Option<String>,
     anim: f32,
+    /// Режим рендера в PNG: события окна и наблюдение за фокусом не нужны.
+    headless: bool,
 }
 
 impl App {
@@ -264,11 +269,13 @@ impl App {
             status: "Готово".to_string(),
             error: hotkey_error,
             anim: 0.0,
+            headless: false,
         }
     }
 
     /// Состояние «растяг включён» для скриншотов: движок при этом не трогаем.
     fn demo(&mut self) {
+        self.headless = true;
         let device = sys::default_device();
         self.engine.applied = Some(engine::Applied {
             method: "режим 4:3 + растянутый вывод".to_string(),
@@ -290,9 +297,15 @@ impl App {
     }
 
     fn draw(&mut self, ctx: &egui::Context) {
-        self.pump_events();
+        if !self.headless {
+            self.pump_events();
+        }
         let target = if self.stretched() { 1.0 } else { 0.0 };
-        self.anim = ctx.animate_value_with_time(egui::Id::new("stretch-anim"), target, 0.28);
+        self.anim = if self.headless {
+            target
+        } else {
+            ctx.animate_value_with_time(egui::Id::new("stretch-anim"), target, 0.28)
+        };
         self.top_bar(ctx);
         self.status_bar(ctx);
         self.left_rail(ctx);
@@ -646,6 +659,28 @@ impl App {
         }
     }
 
+    fn set_hotkey(&mut self, key: &str) {
+        let previous = self.store.settings.hotkey.clone();
+        if let Some(hotkey) = self.hotkey.take() {
+            hotkey.stop();
+        }
+        // Даём потоку бинда отпустить клавишу.
+        std::thread::sleep(Duration::from_millis(60));
+        match hotkey::Hotkey::start(key) {
+            Ok(hotkey) => {
+                self.hotkey = Some(hotkey);
+                self.store.settings.hotkey = key.to_string();
+                self.status = format!("Бинд: {}", key.to_uppercase());
+                self.error = None;
+                self.store.save();
+            }
+            Err(err) => {
+                self.hotkey = hotkey::Hotkey::start(&previous).ok();
+                self.error = Some(format!("{key}: {err}"));
+            }
+        }
+    }
+
     fn active_saturation(&self) -> u32 {
         self.store
             .settings
@@ -750,7 +785,29 @@ impl App {
                 "Альт-таб и закрытие игры снимают растяг",
                 &mut restore_on_leave,
             );
-            ui.add_space(10.0);
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Клавиша бинда").size(11.0).color(MUTED));
+                egui::ComboBox::from_id_source("hotkey-pick")
+                    .selected_text(
+                        RichText::new(self.store.settings.hotkey.to_uppercase()).size(11.0),
+                    )
+                    .width(74.0)
+                    .show_ui(ui, |ui| {
+                        for key in HOTKEYS {
+                            if ui
+                                .selectable_label(
+                                    self.store.settings.hotkey.eq_ignore_ascii_case(key),
+                                    key,
+                                )
+                                .clicked()
+                            {
+                                manual = Some(format!("key:{key}"));
+                            }
+                        }
+                    });
+            });
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Разрешение картинки").size(11.0).color(MUTED));
                 for preset in ["1280x960", "1440x1080", "auto"] {
@@ -774,7 +831,12 @@ impl App {
             self.store.settings.restore_on_leave = restore_on_leave;
             self.store.save();
         }
-        if let Some(preset) = manual {
+        if let Some(choice) = manual {
+            if let Some(key) = choice.strip_prefix("key:") {
+                self.set_hotkey(key);
+                return;
+            }
+            let preset = choice;
             if preset == "auto" {
                 self.store.settings.base_mode = "auto".to_string();
             } else {
@@ -1006,13 +1068,14 @@ fn power_button(ui: &mut egui::Ui, t: f32) -> egui::Response {
         painter.circle_stroke(center, radius - 1.0, Stroke::new(1.0, LINE));
     }
 
-    let icon = lerp_color(Color32::from_rgb(208, 214, 230), Color32::WHITE, t);
-    let icon_radius = radius * 0.34;
-    let stroke = Stroke::new(2.0, icon);
-    // дуга питания
-    let steps = 28;
-    let start = -std::f32::consts::FRAC_PI_2 + 0.6;
-    let end = std::f32::consts::PI * 1.5 - 0.6;
+    let icon = lerp_color(Color32::from_rgb(206, 212, 228), Color32::WHITE, t);
+    let icon_radius = radius * 0.36;
+    let stroke = Stroke::new(2.2, icon);
+    // дуга питания: разрыв сверху, чтобы вертикальная черта читалась
+    let steps = 36;
+    let gap = 0.72;
+    let start = -std::f32::consts::FRAC_PI_2 + gap;
+    let end = std::f32::consts::FRAC_PI_2 * 3.0 - gap;
     let mut previous: Option<egui::Pos2> = None;
     for step in 0..=steps {
         let angle = start + (end - start) * (step as f32 / steps as f32);
@@ -1024,10 +1087,10 @@ fn power_button(ui: &mut egui::Ui, t: f32) -> egui::Response {
     }
     painter.line_segment(
         [
-            center + egui::vec2(0.0, -icon_radius - 5.0),
-            center + egui::vec2(0.0, -icon_radius + 5.0),
+            center + egui::vec2(0.0, -icon_radius - 6.0),
+            center + egui::vec2(0.0, -icon_radius * 0.15),
         ],
-        stroke,
+        Stroke::new(2.4, icon),
     );
     response
 }
