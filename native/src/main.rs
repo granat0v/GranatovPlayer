@@ -118,6 +118,9 @@ struct App {
     /// Показ цветокора на рабочем столе для проверки «видно или нет».
     color_test: Option<Instant>,
     last_gamma_check: Instant,
+    /// Процесс, для которого включён растяг: по нему понимаем, игра ещё жива
+    /// или уже закрылась — альт-таб и сворачивание растяг не снимают.
+    stretched_for: Option<String>,
 }
 
 impl App {
@@ -167,6 +170,7 @@ impl App {
             toast_ok: true,
             color_test: None,
             last_gamma_check: Instant::now(),
+            stretched_for: None,
         }
     }
 
@@ -212,7 +216,7 @@ impl App {
 
     fn draw(&mut self, ctx: &egui::Context) {
         if !self.headless {
-            self.keep_gamma();
+            self.tick();
             self.pump_events();
             self.pump_tray(ctx);
             if ctx.input(|input| input.viewport().close_requested()) && !self.quitting {
@@ -300,35 +304,69 @@ impl App {
         self.engine.screen_restore();
     }
 
-    /// Пока игра в полноэкранном режиме, она может переписать гамму своей.
-    /// Раз в секунду сверяем таблицу и возвращаем нашу.
-    fn keep_gamma(&mut self) {
-        if self.engine.gamma == 100 || self.color_test.is_some() || self.engine.dim_active() {
-            return;
-        }
+    /// Насыщенность, которая должна стоять на экране прямо сейчас.
+    fn desired_saturation(&self) -> u32 {
+        self.store
+            .settings
+            .desired_saturation(self.foreground.as_deref())
+    }
+
+    /// Раз в секунду: держим цветокор на экране и проверяем, жива ли игра.
+    ///
+    /// Игра может сбросить гамму своей при старте — тогда возвращаем нашу.
+    /// Игра могла закрыться, пока фокус был в другом окне — тогда возвращаем режим.
+    fn tick(&mut self) {
         if self.last_gamma_check.elapsed() < Duration::from_millis(900) {
             return;
         }
         self.last_gamma_check = Instant::now();
-        if self.engine.ensure_gamma() {
-            self.status = format!(
-                "Игра сбросила гамму — вернул цветокор ({} раз)",
-                self.engine.gamma_repairs
-            );
+        if !self.engine.dim_active() && self.color_test.is_none() {
+            let wanted = self.desired_saturation();
+            if wanted != self.engine.gamma {
+                self.engine.set_gamma(wanted);
+                if wanted != 100 {
+                    self.status = format!("Цветокор {wanted} %");
+                }
+            } else if wanted != 100 && self.engine.ensure_gamma() {
+                self.status = format!(
+                    "Игра сбросила гамму — вернул цветокор ({} раз)",
+                    self.engine.gamma_repairs
+                );
+            }
+        }
+        if self.stretched() && self.store.settings.restore_on_leave {
+            let alive = self
+                .stretched_for
+                .as_deref()
+                .filter(|process| !process.is_empty())
+                .map(sys::process_running)
+                .unwrap_or(false);
+            if !alive {
+                self.engine.release();
+                self.stretched_for = None;
+                self.status = "Игра закрылась — режим возвращён".to_string();
+            }
         }
     }
 
     /// Проверка цветокора прямо на рабочем столе: 5 секунд и снимаем.
     pub fn start_color_test(&mut self) {
-        let saturation = self
-            .store
-            .settings
-            .active()
-            .map(|game| game.saturation)
-            .unwrap_or(100);
+        let saturation = if self.store.settings.color_enabled {
+            match self.store.settings.color_scope.as_str() {
+                "always" => self.store.settings.saturation,
+                _ => self
+                    .store
+                    .settings
+                    .active()
+                    .map(|game| game.saturation)
+                    .unwrap_or(100),
+            }
+        } else {
+            100
+        };
         if saturation == 100 {
-            self.status = "Насыщенность 100 % — менять нечего".to_string();
-            self.say("Цветокор 100 %", "Двиньте ползунок вправо", false);
+            self.status = "Проверять нечего: цветокор выключен или 100 %".to_string();
+            self.say("Цветокор не включён", "Тумблер и ползунок — выше", false);
             return;
         }
         self.engine.set_gamma(saturation);
@@ -340,6 +378,7 @@ impl App {
     fn toggle(&mut self) {
         if self.stretched() {
             self.engine.release();
+            self.stretched_for = None;
             self.status = "Растяг выключен — режим возвращён".to_string();
             self.error = None;
             self.say("Растяг выключен", "Режим дисплея вернулся", true);
@@ -353,6 +392,16 @@ impl App {
                 .unwrap_or(100);
             match self.engine.apply(base, saturation) {
                 Ok(applied) => {
+                    self.stretched_for = self
+                        .foreground
+                        .clone()
+                        .or_else(|| {
+                            self.store
+                                .settings
+                                .active()
+                                .and_then(|game| game.exe.first().cloned())
+                        })
+                        .filter(|process| !process.eq_ignore_ascii_case("grtvsprain.exe"));
                     self.status = format!("Растяг включён · {}", applied.to);
                     self.error = None;
                     let note = format!("{} · {}", applied.to, applied.method);
@@ -481,39 +530,52 @@ impl App {
 
     /// Цветокор живёт только в игре: включаем, если в фокусе игра с профилем.
     fn apply_color_for_foreground(&mut self) {
-        let saturation = self
-            .foreground_game()
-            .map(|game| game.saturation)
-            .unwrap_or(100);
+        let saturation = self.desired_saturation();
         if self.engine.gamma != saturation {
             self.engine.set_gamma(saturation);
         }
     }
 
+    /// Фокус ушёл или пришёл. Растяг при альт-табе и сворачивании остаётся:
+    /// его снимает только закрытие игры (см. `tick`).
     fn on_focus_changed(&mut self) {
+        self.apply_color_for_foreground();
+
         let info = self
             .foreground_game()
-            .map(|game| (game.id.clone(), game.saturation, game.enabled, game.name.clone()));
+            .map(|game| (game.id.clone(), game.enabled, game.name.clone()));
         match info {
-            Some((id, saturation, enabled, name)) => {
-                if self.engine.gamma != saturation {
-                    self.engine.set_gamma(saturation);
-                }
+            Some((id, enabled, name)) => {
                 if enabled && self.store.settings.auto_on_focus && !self.stretched() {
                     self.store.settings.active_game = id;
                     self.toggle();
                 }
                 if self.engine.gamma != 100 {
-                    self.status = format!("{name}: цветокор {saturation} %");
+                    self.status = format!("{name}: цветокор {} %", self.engine.gamma);
                 }
             }
             None => {
-                if self.stretched() && self.store.settings.restore_on_leave {
-                    self.engine.release();
-                    self.status = "Игра потеряла фокус — режим возвращён".to_string();
+                let mut note = String::new();
+                if self.stretched() {
+                    let alive = self
+                        .stretched_for
+                        .as_deref()
+                        .filter(|process| !process.is_empty())
+                        .map(sys::process_running)
+                        .unwrap_or(false);
+                    note = if alive {
+                        "Растяг остаётся — игра ещё запущена".to_string()
+                    } else if self.store.settings.restore_on_leave {
+                        self.engine.release();
+                        self.stretched_for = None;
+                        "Игра закрылась — режим возвращён".to_string()
+                    } else {
+                        "Растяг остаётся — игра закрыта".to_string()
+                    };
                 }
-                if self.engine.gamma != 100 {
-                    self.engine.reset_gamma();
+                if !note.is_empty() {
+                    self.status = note;
+                } else if self.engine.gamma != 100 {
                     self.status = "Рабочий стол — цветокор снят".to_string();
                 }
             }

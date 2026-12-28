@@ -43,8 +43,19 @@ pub struct Settings {
     pub base_mode: String,
     pub base_res: String,
     pub stretch_desktop: bool,
+    #[serde(default = "default_true")]
     pub auto_on_focus: bool,
+    #[serde(default = "default_true")]
     pub restore_on_leave: bool,
+    /// Мастер-выключатель цветокора.
+    #[serde(default = "default_true")]
+    pub color_enabled: bool,
+    /// Где работает цветокор: "games" — только в игре, "always" — везде.
+    #[serde(default = "default_scope")]
+    pub color_scope: String,
+    /// Насыщенность для режима «везде».
+    #[serde(default = "default_saturation")]
+    pub saturation: u32,
     pub overlay: bool,
     /// Затемнение экрана на время смены режима: без него картинка прыгает.
     #[serde(default = "default_true")]
@@ -78,13 +89,30 @@ impl Settings {
             base_mode: "auto".to_string(),
             base_res: "1280x960".to_string(),
             stretch_desktop: true,
-            auto_on_focus: false,
+            auto_on_focus: true,
             restore_on_leave: true,
-            overlay: false,
+            color_enabled: true,
+            color_scope: "games".to_string(),
+            saturation: 130,
+            overlay: true,
             fade: true,
             active_game: "cs2".to_string(),
             games,
         }
+    }
+
+    /// Насыщенность, которая должна стоять на экране прямо сейчас.
+    pub fn desired_saturation(&self, foreground: Option<&str>) -> u32 {
+        if !self.color_enabled {
+            return 100;
+        }
+        if self.color_scope == "always" {
+            return self.saturation.clamp(0, 200);
+        }
+        foreground
+            .and_then(|process| self.game_by_process(process))
+            .map(|game| game.saturation.clamp(0, 200))
+            .unwrap_or(100)
     }
 
     pub fn active(&self) -> Option<&Game> {
@@ -215,6 +243,14 @@ pub fn letters_of(name: &str) -> String {
 
 fn default_true() -> bool {
     true
+}
+
+fn default_scope() -> String {
+    "games".to_string()
+}
+
+fn default_saturation() -> u32 {
+    130
 }
 
 pub fn data_dir() -> PathBuf {

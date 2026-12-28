@@ -418,16 +418,24 @@ fn color_section(app: &mut App, ui: &mut Ui) {
         .get(index)
         .map(|game| game.name.clone())
         .unwrap_or_default();
-    let mut saturation = app
-        .store
-        .settings
-        .games
-        .get(index)
-        .map(|game| game.saturation)
-        .unwrap_or(100);
+    let everywhere = app.store.settings.color_scope == "always";
+    let mut enabled = app.store.settings.color_enabled;
+    let mut saturation = if everywhere {
+        app.store.settings.saturation
+    } else {
+        app.store
+            .settings
+            .games
+            .get(index)
+            .map(|game| game.saturation)
+            .unwrap_or(100)
+    };
     let mut changed = false;
     let mut probe = false;
+    let mut scope: Option<bool> = None;
     let repairs = app.engine.gamma_repairs;
+    let on_screen = app.engine.gamma;
+    let gain = t::chroma_gain(saturation);
 
     t::section(ui, "Цвет", Some("гамма"), |ui| {
         t::row(ui, 46.0, |ui| {
@@ -435,7 +443,7 @@ fn color_section(app: &mut App, ui: &mut Ui) {
                 RichText::new(format!("{saturation}"))
                     .size(34.0)
                     .family(t::semi())
-                    .color(t::TEXT),
+                    .color(if enabled { t::TEXT } else { t::FAINT }),
             );
             ui.add_space(2.0);
             ui.vertical(|ui| {
@@ -445,28 +453,47 @@ fn color_section(app: &mut App, ui: &mut Ui) {
             ui.add_space(10.0);
             ui.vertical(|ui| {
                 ui.add_space(6.0);
-                let gain = t::chroma_gain(saturation);
-                let text = if gain == 0 {
+                let text = if !enabled {
+                    "выключен".to_string()
+                } else if gain == 0 {
                     "как есть".to_string()
                 } else {
                     format!("цветность {gain:+} %")
                 };
                 ui.label(
-                    RichText::new(text)
-                        .size(10.5)
-                        .color(if gain == 0 { t::FAINT } else { t::ACCENT_TEXT }),
+                    RichText::new(text).size(10.5).color(if !enabled {
+                        t::FAINT
+                    } else if gain == 0 {
+                        t::FAINT
+                    } else {
+                        t::ACCENT_TEXT
+                    }),
                 );
                 ui.add_space(2.0);
                 ui.label(
-                    RichText::new("насыщенность ярких цветов")
-                        .size(10.0)
-                        .color(t::FAINT),
+                    RichText::new(if on_screen != 100 {
+                        format!("на экране {on_screen} %")
+                    } else {
+                        "насыщенность ярких цветов".to_string()
+                    })
+                    .size(10.0)
+                    .color(t::FAINT),
                 );
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if t::ghost_button(ui, "проверить на экране").clicked() {
                     probe = true;
                 }
+                ui.add_space(10.0);
+                if t::switch(ui, &mut enabled) {
+                    changed = true;
+                }
+                ui.add_space(2.0);
+                ui.label(
+                    RichText::new(if enabled { "включён" } else { "выключен" })
+                        .size(10.5)
+                        .color(if enabled { t::DIM } else { t::FAINT }),
+                );
             });
         });
         ui.add_space(10.0);
@@ -483,29 +510,47 @@ fn color_section(app: &mut App, ui: &mut Ui) {
                 t::swatches(ui, saturation, 82.0);
             });
         });
-        ui.add_space(10.0);
-        t::row(ui, 18.0, |ui| {
-            ui.label(
-                RichText::new(format!(
-                    "ниже {} % яркости канал не меняется · белое остаётся белым",
-                    (crate::engine::PIVOT * 100.0).round() as u32
-                ))
-                .size(10.0)
-                .color(t::FAINT),
-            );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let note = if repairs > 0 {
-                    format!("гамма возвращена {repairs} раз")
-                } else {
-                    format!("включается, когда {game_name} в фокусе")
-                };
-                ui.label(RichText::new(note).size(10.0).color(t::FAINT));
-            });
+        ui.add_space(12.0);
+        t::row(ui, 26.0, |ui| {
+            let items = [("в игре", !everywhere), ("везде", everywhere)];
+            if let Some(picked) = t::segmented(ui, &items) {
+                scope = Some(picked == 1);
+            }
+            ui.add_space(12.0);
+            let note = if !enabled {
+                "цветокор выключен целиком — гамма дисплея не трогается".to_string()
+            } else if everywhere {
+                "применяется всегда, даже на рабочем столе".to_string()
+            } else {
+                format!("ниже {} % яркости канал не меняется · включается, когда {game_name} в фокусе", (crate::engine::PIVOT * 100.0).round() as u32)
+            };
+            ui.label(RichText::new(note).size(10.0).color(t::FAINT));
+            if repairs > 0 {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(
+                        RichText::new(format!("гамма возвращена {repairs} раз"))
+                            .size(10.0)
+                            .color(t::FAINT),
+                    );
+                });
+            }
         });
     });
 
+    if let Some(everywhere) = scope {
+        app.store.settings.color_scope = if everywhere {
+            "always".to_string()
+        } else {
+            "games".to_string()
+        };
+        app.apply_color_for_foreground();
+        app.store.save();
+    }
     if changed {
-        if let Some(game) = app.store.settings.games.get_mut(index) {
+        app.store.settings.color_enabled = enabled;
+        if everywhere {
+            app.store.settings.saturation = saturation;
+        } else if let Some(game) = app.store.settings.games.get_mut(index) {
             game.saturation = saturation;
         }
         app.apply_color_for_foreground();
@@ -537,8 +582,8 @@ fn behaviour_section(app: &mut App, ui: &mut Ui) {
         t::rule(ui, 10.0);
         changed |= t::setting_row(
             ui,
-            "Возвращать режим при выходе",
-            "альт-таб и закрытие игры снимают растяг",
+            "Возвращать режим, когда игра закрылась",
+            "альт-таб и сворачивание растяг не снимают",
             &mut restore,
         );
         t::rule(ui, 10.0);

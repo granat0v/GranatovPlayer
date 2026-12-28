@@ -150,6 +150,24 @@ extern "system" {
     fn GetCurrentThreadId() -> u32;
 }
 
+/// Запись из снимка процессов: имя exe, pid, родитель.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct PROCESSENTRY32W {
+    pub dwSize: u32,
+    pub cntUsage: u32,
+    pub th32ProcessID: u32,
+    pub th32DefaultHeapID: usize,
+    pub th32ModuleID: u32,
+    pub cntThreads: u32,
+    pub th32ParentProcessID: u32,
+    pub pcPriClassBase: i32,
+    pub dwFlags: u32,
+    pub szExeFile: [u16; 260],
+}
+
+const TH32CS_SNAPPROCESS: u32 = 0x0000_0002;
+
 #[link(name = "kernel32")]
 extern "system" {
     fn OpenProcess(dwDesiredAccess: u32, bInheritHandle: BOOL, dwProcessId: u32) -> HANDLE;
@@ -166,6 +184,9 @@ extern "system" {
         lpName: *const u16,
     ) -> HANDLE;
     fn GetLastError() -> u32;
+    fn CreateToolhelp32Snapshot(dwFlags: u32, th32ProcessID: u32) -> HANDLE;
+    fn Process32FirstW(snapshot: HANDLE, entry: *mut PROCESSENTRY32W) -> BOOL;
+    fn Process32NextW(snapshot: HANDLE, entry: *mut PROCESSENTRY32W) -> BOOL;
 }
 
 #[link(name = "gdi32")]
@@ -346,6 +367,33 @@ pub fn set_mode(
         Ok(())
     } else {
         Err(format!("ChangeDisplaySettingsEx: код {}", code))
+    }
+}
+
+/// Запущен ли процесс с таким именем: по нему понимаем, что игра ещё жива,
+/// а не просто потеряла фокус на альт-табе.
+pub fn process_running(exe: &str) -> bool {
+    if exe.is_empty() {
+        return false;
+    }
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot.is_null() || snapshot as isize == -1 {
+            return false;
+        }
+        let mut entry: PROCESSENTRY32W = mem::zeroed();
+        entry.dwSize = mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut ok = Process32FirstW(snapshot, &mut entry) != 0;
+        let mut found = false;
+        while ok {
+            if from_wide(&entry.szExeFile).eq_ignore_ascii_case(exe) {
+                found = true;
+                break;
+            }
+            ok = Process32NextW(snapshot, &mut entry) != 0;
+        }
+        CloseHandle(snapshot);
+        found
     }
 }
 
