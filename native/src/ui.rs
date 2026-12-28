@@ -735,6 +735,13 @@ fn diagnostics(app: &mut App, ui: &mut Ui) {
                         app.engine.gamma, app.engine.gamma_repairs
                     ),
                 ),
+                (
+                    "Гамма-запись",
+                    app.engine
+                        .error
+                        .clone()
+                        .unwrap_or_else(|| "принимается дисплеем".to_string()),
+                ),
                 ("В фокусе", foreground),
             ];
             ui.add_space(6.0);

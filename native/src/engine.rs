@@ -287,7 +287,10 @@ impl Engine {
             self.error = None;
             self.target = Some((device, ramp));
         } else {
-            self.error = Some("драйвер не принял гамма-таблицу".to_string());
+            self.error = Some(
+                "дисплей не принял гамма-таблицу — чаще всего это включённый HDR"
+                    .to_string(),
+            );
         }
     }
 

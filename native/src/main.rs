@@ -324,7 +324,9 @@ impl App {
             let wanted = self.desired_saturation();
             if wanted != self.engine.gamma {
                 self.engine.set_gamma(wanted);
-                if wanted != 100 {
+                if let Some(err) = self.engine.error.clone() {
+                    self.error = Some(err);
+                } else if wanted != 100 {
                     self.status = format!("Цветокор {wanted} %");
                 }
             } else if wanted != 100 && self.engine.ensure_gamma() {
@@ -533,6 +535,20 @@ impl App {
         let saturation = self.desired_saturation();
         if self.engine.gamma != saturation {
             self.engine.set_gamma(saturation);
+        }
+        // Ошибку записи гаммы видно в строке состояния: молча не работает — плохо.
+        match (&self.engine.error, saturation) {
+            (Some(err), _) => self.error = Some(err.clone()),
+            (None, 100) => {
+                if self.error.as_deref().map(|text| text.contains("гамма")).unwrap_or(false) {
+                    self.error = None;
+                }
+            }
+            (None, _) => {
+                if self.error.as_deref().map(|text| text.contains("гамма")).unwrap_or(false) {
+                    self.error = None;
+                }
+            }
         }
     }
 
